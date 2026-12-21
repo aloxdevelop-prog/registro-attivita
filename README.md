@@ -1,0 +1,84 @@
+# Registro attività ("Clockwork fatto in casa")
+
+Registro delle sessioni di lavoro di agenti Claude e di Ale, su Cloud Firestore gratuito
+(progetto Firebase `ale-pm-registro`). È la fonte della reportistica; Jira riceve le sessioni
+come worklog tramite `sincronizza_jira.py`.
+
+| Cartella / file | Cosa c'è |
+|---|---|
+| `docs/` | Mini UI web per Ale (GitHub Pages pubblica questa cartella) |
+| `scripts/registro.py` | Comandi per gli agenti: `start`, `stop`, `aggiungi`, `aperte`, `mostra`, `ammetti` |
+| `scripts/firestore_rest.py` | Accesso a Firestore via REST con la chiave di servizio |
+| `firestore.rules` | Regole di sicurezza (da pubblicare nella console Firebase) |
+| `test/` | Test delle regole e della pagina sull'emulatore Firebase |
+| `GUIDA_SETUP.md` | Configurazione passo passo per Ale |
+
+## Uso per gli agenti
+
+```bash
+pip install -r scripts/requirements.txt
+ID=$(python scripts/registro.py start --ticket PROVA-1 --fase Sviluppo --agente Sviluppatore --descrizione "Scheletro pagina")
+# ... lavoro ...
+python scripts/registro.py stop "$ID" --esito completato      # oppure interrotto / "in attesa di Ale"
+python scripts/registro.py aperte                              # sessioni rimaste aperte
+python scripts/registro.py aggiungi --ticket VOL-3 --fase Analisi --agente Analista \
+       --inizio "2026-12-18 09:30" --durata 45 --descrizione "registrata a posteriori"
+```
+
+Variabili d'ambiente:
+- `FIREBASE_SERVICE_ACCOUNT`: contenuto JSON della chiave di servizio, su una riga (ambiente Claude).
+- `FIREBASE_SERVICE_ACCOUNT_FILE`: in alternativa, percorso del file `.json` (PC di Ale).
+- `FIRESTORE_EMULATOR_HOST` + `FIREBASE_PROJECT_ID`: solo per i test sull'emulatore.
+
+Valori ammessi: fasi `Brainstorming, Analisi, Business design, Sviluppo, Test, UAT, Produzione`;
+esiti `completato, interrotto, in attesa di Ale`. Orari nel fuso Europe/Rome.
+Agenti: `Analista`, `Sviluppatore`, `Tester`, `Orchestratore`; la pagina web scrive sempre `Ale`.
+
+## Struttura dati
+
+**`attivita/{id automatico}`** – una sessione di lavoro
+
+| Campo | Tipo | Note |
+|---|---|---|
+| progetto | stringa | chiave progetto Jira (`PROVA`, `VOL`) |
+| ticket | stringa | `PROVA-1` |
+| fase | stringa | una delle 7 fasi |
+| agente | stringa | ruolo dell'agente oppure `Ale` |
+| descrizione | stringa | una riga |
+| inizio | timestamp | |
+| fine | timestamp o null | null = sessione in corso |
+| durata_min | intero o null | calcolata alla chiusura |
+| esito | stringa o null | |
+| jira_worklog_id | stringa o null | null = non ancora sincronizzata |
+| origine | stringa | `script`, `manuale`, `timer` |
+| creato_il, aggiornato_il | timestamp | |
+
+**`ticket/{CHIAVE}`** – copia minima dei ticket Jira per la pagina (la scrive solo `sincronizza_jira.py`)
+
+| Campo | Tipo | Note |
+|---|---|---|
+| titolo | stringa | summary Jira |
+| stato | stringa | `Da fare`, `In corso`, `Attesa OK`, `In UAT`, `Fatto`, `Eliminato` |
+| fase | stringa | campo Fase |
+| progetto | stringa | |
+| assegnato_ad_ale | booleano | true se l'assegnatario è Ale |
+| aggiornato_il | timestamp | |
+
+La pagina mostra i ticket con `assegnato_ad_ale = true` oppure `stato = "In UAT"`, esclusi Fatto ed Eliminato.
+
+**`utenti_ammessi/{uid}`** – account Google ammessi alla pagina (`nome`, `ammesso_il`).
+Si aggiunge con `registro.py ammetti <uid>`.
+
+## Sicurezza
+- Dalla pagina si entra solo con un account il cui UID è in `utenti_ammessi`; nel codice non ci sono email.
+- Dalla pagina si scrivono solo righe con `agente = "Ale"`, e si correggono/cancellano solo se non ancora su Jira.
+- La chiave di servizio (agenti) scavalca le regole: va solo nei segreti dell'ambiente Claude o in un file fuori dal repository.
+
+## Test (emulatore)
+Richiede Node 20+ e Java 21 (firebase-tools 14).
+```bash
+cd test && npm install
+npx firebase emulators:exec --config ../firebase.json --only firestore --project demo-registro "node --test regole.test.mjs"
+npx firebase emulators:exec --config ../firebase.json --only firestore,auth --project demo-registro "node prova_pagina.mjs"
+```
+`prova_pagina.mjs` usa Chrome (`CHROME_PATH`) e i file CDN del pacchetto npm `firebase` 13.5.1 (`SDK_DIR`).

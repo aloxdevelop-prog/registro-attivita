@@ -1,0 +1,9 @@
+# Mai nel repository: chiavi di servizio e segreti
+*.json.key
+*service-account*.json
+*-firebase-adminsdk-*.json
+.env
+# Test
+test/node_modules/
+*.log
+__pycache__/

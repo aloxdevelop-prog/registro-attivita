@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registro attività</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="barra">
+    <h1>Registro attività</h1>
+    <div id="utente" class="utente" hidden>
+      <span id="nome-utente"></span>
+      <button id="esci" class="link">Esci</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Caricamento -->
+    <section id="vista-caricamento" class="centro">
+      <p class="tenue">Caricamento…</p>
+    </section>
+
+    <!-- Accesso -->
+    <section id="vista-accesso" class="centro" hidden>
+      <div class="scheda stretta">
+        <h2>Accedi</h2>
+        <p>Entra con il tuo account Google per registrare il tempo sui tuoi task.</p>
+        <button id="accedi" class="primario largo">Accedi con Google</button>
+        <p id="errore-accesso" class="errore" hidden></p>
+      </div>
+    </section>
+
+    <!-- Account non autorizzato -->
+    <section id="vista-non-ammesso" class="centro" hidden>
+      <div class="scheda stretta">
+        <h2>Account non ancora autorizzato</h2>
+        <p>Il registro è privato. Per abilitare questo account serve il suo codice:</p>
+        <div class="codice-riga">
+          <code id="uid"></code>
+          <button id="copia-uid" class="secondario">Copia</button>
+        </div>
+        <p class="tenue">Dallo all'agente in chat (non è un segreto), oppure lancia dal PC:<br>
+          <code>python registro.py ammetti &lt;codice&gt;</code></p>
+        <button id="riprova" class="secondario">Ho fatto, riprova</button>
+      </div>
+    </section>
+
+    <!-- App -->
+    <div id="vista-app" hidden>
+      <section class="scheda" id="scheda-timer">
+        <h2>Timer</h2>
+
+        <div id="timer-fermo">
+          <form id="form-avvia" class="griglia" autocomplete="off">
+            <label>Ticket
+              <input id="avvia-ticket" list="elenco-ticket" placeholder="es. PROVA-2" required>
+            </label>
+            <label>Fase
+              <select id="avvia-fase" class="sel-fase"></select>
+            </label>
+            <label class="intera">Cosa fai
+              <input id="avvia-descrizione" maxlength="500" placeholder="es. Test UAT pagina contatore">
+            </label>
+            <button class="primario intera" type="submit">Avvia</button>
+          </form>
+        </div>
+
+        <div id="timer-attivo" hidden>
+          <div class="cronometro" id="cronometro">00:00:00</div>
+          <p class="centrato"><strong id="attivo-ticket"></strong> · <span id="attivo-fase"></span>
+            <br><span id="attivo-descrizione" class="tenue"></span>
+            <br><span class="tenue">iniziato alle <span id="attivo-inizio"></span></span></p>
+          <div class="griglia">
+            <label>Esito
+              <select id="ferma-esito" class="sel-esito"></select>
+            </label>
+            <button id="ferma" class="pericolo">Ferma</button>
+          </div>
+          <button id="annulla-timer" class="link piccolo">Avviato per sbaglio? Annulla senza registrare</button>
+        </div>
+        <p id="errore-timer" class="errore" hidden></p>
+      </section>
+
+      <section class="scheda">
+        <h2>I miei task</h2>
+        <ul id="elenco-task" class="elenco"></ul>
+        <p id="task-vuoto" class="tenue" hidden>Nessun ticket per te. L'elenco arriva da Jira con la
+          sincronizzazione; intanto puoi scrivere la chiave del ticket a mano nel timer.</p>
+      </section>
+
+      <section class="scheda">
+        <details id="dettagli-manuale">
+          <summary><h2>Inserimento a mano</h2></summary>
+          <form id="form-manuale" class="griglia" autocomplete="off">
+            <p id="manuale-modifica" class="avviso intera" hidden>Stai correggendo una riga.
+              <button type="button" id="annulla-modifica" class="link">Annulla</button></p>
+            <label>Ticket
+              <input id="man-ticket" list="elenco-ticket" placeholder="es. PROVA-2" required>
+            </label>
+            <label>Fase
+              <select id="man-fase" class="sel-fase"></select>
+            </label>
+            <label>Data
+              <input id="man-data" type="date" required>
+            </label>
+            <label>Ora di inizio
+              <input id="man-ora" type="time" required>
+            </label>
+            <label>Durata (minuti)
+              <input id="man-durata" type="number" min="1" max="1440" step="1" required>
+            </label>
+            <label>Esito
+              <select id="man-esito" class="sel-esito"></select>
+            </label>
+            <label class="intera">Nota
+              <input id="man-descrizione" maxlength="500" placeholder="cosa hai fatto">
+            </label>
+            <button class="primario intera" type="submit" id="man-salva">Salva</button>
+          </form>
+          <p id="errore-manuale" class="errore" hidden></p>
+        </details>
+      </section>
+
+      <section class="scheda">
+        <div class="testata-ore">
+          <h2>Le mie ore</h2>
+          <div class="settimana">
+            <button id="sett-prec" class="secondario piccolo" aria-label="Settimana precedente">‹</button>
+            <span id="sett-etichetta"></span>
+            <button id="sett-succ" class="secondario piccolo" aria-label="Settimana successiva">›</button>
+          </div>
+        </div>
+        <p class="totale">Totale settimana: <strong id="totale-settimana">0 h 00</strong></p>
+        <ul id="totali-ticket" class="pillole"></ul>
+        <table class="ore">
+          <thead><tr><th>Giorno</th><th>Ticket</th><th>Fase</th><th>Orario</th><th>Durata</th><th>Nota</th><th></th></tr></thead>
+          <tbody id="righe-ore"></tbody>
+        </table>
+        <p id="ore-vuoto" class="tenue" hidden>Nessuna sessione in questa settimana.</p>
+      </section>
+    </div>
+
+    <datalist id="elenco-ticket"></datalist>
+  </main>
+
+  <div id="avviso" class="toast" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

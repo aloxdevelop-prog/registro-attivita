@@ -1,0 +1,77 @@
+rules_version = '2';
+
+// Regole di sicurezza del registro attività ("Clockwork fatto in casa").
+//
+// - Possono entrare solo gli account Google il cui UID è nella raccolta
+//   "utenti_ammessi" (oggi solo Ale). Nessuna email scritta qui: il file è pubblico.
+// - Gli agenti NON passano da queste regole: scrivono con la chiave di servizio.
+// - Dalla pagina web si possono creare, correggere e cancellare solo le righe
+//   con agente = "Ale" e non ancora sincronizzate con Jira.
+// - I ticket li scrive solo lo script di sincronizzazione: dalla pagina si leggono e basta.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function ammesso() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/utenti_ammessi/$(request.auth.uid));
+    }
+
+    function fasiValide() {
+      return ['Brainstorming', 'Analisi', 'Business design', 'Sviluppo', 'Test', 'UAT', 'Produzione'];
+    }
+
+    function esitiValidi() {
+      return ['completato', 'interrotto', 'in attesa di Ale'];
+    }
+
+    // Controlla una riga scritta dalla pagina web.
+    function rigaDiAleValida(d) {
+      return d.keys().hasOnly(['progetto', 'ticket', 'fase', 'agente', 'descrizione',
+                               'inizio', 'fine', 'durata_min', 'esito', 'jira_worklog_id',
+                               'origine', 'creato_il', 'aggiornato_il'])
+        && d.keys().hasAll(['progetto', 'ticket', 'fase', 'agente', 'inizio', 'fine',
+                            'durata_min', 'esito', 'jira_worklog_id'])
+        && d.agente == 'Ale'
+        && d.progetto is string && d.progetto.size() > 0 && d.progetto.size() <= 20
+        && d.ticket is string && d.ticket.matches('^[A-Z][A-Z0-9]*-[0-9]+$')
+        && d.fase in fasiValide()
+        && (!('descrizione' in d) || (d.descrizione is string && d.descrizione.size() <= 500))
+        && d.inizio is timestamp
+        && d.jira_worklog_id == null
+        // In corso: fine, durata ed esito vuoti. Chiusa: tutti e tre compilati e coerenti.
+        && ((d.fine == null && d.durata_min == null && d.esito == null)
+            || (d.fine is timestamp && d.fine >= d.inizio
+                && d.durata_min is int && d.durata_min >= 0 && d.durata_min <= 1440
+                && d.esito in esitiValidi()));
+    }
+
+    match /attivita/{id} {
+      allow read: if ammesso();
+      allow create: if ammesso() && rigaDiAleValida(request.resource.data);
+      allow update: if ammesso()
+        && resource.data.agente == 'Ale'
+        && resource.data.jira_worklog_id == null
+        && rigaDiAleValida(request.resource.data);
+      allow delete: if ammesso()
+        && resource.data.agente == 'Ale'
+        && resource.data.jira_worklog_id == null;
+    }
+
+    match /ticket/{chiave} {
+      allow read: if ammesso();
+      allow write: if false;
+    }
+
+    match /utenti_ammessi/{uid} {
+      // Ognuno può solo controllare se è ammesso lui stesso.
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // Tutto il resto è chiuso.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
