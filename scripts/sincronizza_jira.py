@@ -45,9 +45,11 @@ class Jira:
 
     def _scegli_indirizzo(self) -> str:
         """I token con ambiti funzionano solo dal gateway, quelli classici solo dal sito: prova entrambi."""
-        for base in (GATEWAY, SITO):
+        # Gateway: risponde solo con credenziali valide. Sito: risponde anche da anonimo, quindi si
+        # controlla /myself (un token classico lo legge sempre).
+        for base, prova in ((GATEWAY, "/project/search"), (SITO, "/myself")):
             try:
-                r = self.s.get(f"{base}/project/search", params={"maxResults": 1}, timeout=30)
+                r = self.s.get(f"{base}{prova}", params={"maxResults": 1}, timeout=30)
             except requests.RequestException:
                 continue
             if r.ok:
