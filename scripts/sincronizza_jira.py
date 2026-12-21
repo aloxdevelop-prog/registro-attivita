@@ -45,12 +45,17 @@ class Jira:
 
     def _scegli_indirizzo(self) -> str:
         """I token con ambiti funzionano solo dal gateway, quelli classici solo dal sito: prova entrambi."""
-        for base in (GATEWAY, SITO):
+        # Gateway: risponde solo con credenziali valide. Sito: risponde anche da anonimo, quindi si
+        # controlla /myself (un token classico lo legge sempre).
+        for base, prova in ((GATEWAY, "/project/search"), (SITO, "/myself")):
             try:
-                r = self.s.get(f"{base}/project/search", params={"maxResults": 1}, timeout=30)
+                r = self.s.get(f"{base}{prova}", params={"maxResults": 1}, timeout=30)
             except requests.RequestException:
                 continue
             if r.ok:
+                print(f"Jira raggiunto da: {'gateway (token con ambiti)' if base == GATEWAY else 'sito (token classico)'}")
+                chi = self.s.get(f"{base}/myself", timeout=30)
+                print(f"Account: {chi.json().get('displayName', '?') if chi.ok else f'non leggibile ({chi.status_code})'}")
                 return base
         raise SystemExit("Jira rifiuta email e token (401) sia dal gateway sia dal sito: "
                          "controlla che l'email sia quella dell'account che ha creato il token.")
@@ -126,6 +131,9 @@ def cmd_ticket(db: Firestore, jira: Jira, a) -> None:
             "aggiornato_il": ora,
         })
         n += 1
+    if n == 0:
+        raise SystemExit("Jira non ha restituito nessun ticket: il token non vede i progetti "
+                         "(ambiti del token o permessi dell'account). Il registro non è stato toccato.")
     print(f"Ticket copiati da Jira: {n} (progetti {', '.join(progetti) or 'tutti quelli visibili'}).")
 
 
