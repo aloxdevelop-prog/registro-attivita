@@ -1,12 +1,12 @@
 # Copia i ticket da Jira nel registro (raccolta "ticket"), senza bisogno di agenti.
-# Gira ogni 15 minuti e si può lanciare a mano: Actions > Aggiorna ticket da Jira > Run workflow.
+# Gira ogni 2 ore (7-21) e si può lanciare a mano: Actions > Aggiorna ticket da Jira > Run workflow.
 # Segreti del repository: JIRA_EMAIL_LETTURA, JIRA_TOKEN_LETTURA (token Jira in sola lettura),
 # FIREBASE_SERVICE_ACCOUNT (chiave di servizio Firebase su una riga).
 name: Aggiorna ticket da Jira
 
 on:
   schedule:
-    - cron: "*/15 6-21 * * *"   # ogni 15 minuti, dalle 7 alle 22 ora italiana (orario UTC)
+    - cron: "0 6-20/2 * * *"   # ogni 2 ore, dalle 7 alle 21 ora italiana (orario UTC)
   workflow_dispatch:
 
 permissions:

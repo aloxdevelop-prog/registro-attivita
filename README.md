@@ -77,7 +77,7 @@ La pagina usa tutta la raccolta per l'elenco selezionabile e rifiuta un codice c
 **`config/jira`** – `account_id_ale` (chi è Ale su Jira), salvato con `sincronizza_jira.py imposta-ale --da-ticket PROVA-2`.
 Chiusa alla pagina.
 
-Aggiornare i ticket: lo fa da sola l'automazione GitHub `.github/workflows/aggiorna-ticket.yml` (ogni 15 minuti, 7-22, o a mano da Actions > Run workflow; segreti `JIRA_EMAIL_LETTURA`, `JIRA_TOKEN_LETTURA`, `FIREBASE_SERVICE_ACCOUNT`). A mano: `python scripts/sincronizza_jira.py ticket` (credenziali `JIRA_EMAIL_<RUOLO>`/`JIRA_TOKEN_<RUOLO>`,
+Aggiornare i ticket: lo fa da sola l'automazione GitHub `.github/workflows/aggiorna-ticket.yml` (ogni 2 ore dalle 7 alle 21, o a mano da Actions > Run workflow; segreti `JIRA_EMAIL_LETTURA`, `JIRA_TOKEN_LETTURA`, `FIREBASE_SERVICE_ACCOUNT`). A mano: `python scripts/sincronizza_jira.py ticket` (credenziali `JIRA_EMAIL_<RUOLO>`/`JIRA_TOKEN_<RUOLO>`,
 ruolo da `JIRA_RUOLO`, predefinito SVILUPPO). Gli agenti lo lanciano a fine attività.
 
 **`utenti_ammessi/{uid}`** – account Google ammessi alla pagina (`nome`, `ammesso_il`).
