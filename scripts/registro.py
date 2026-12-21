@@ -11,7 +11,9 @@ Comandi principali (gli agenti usano solo start e stop):
       -> scrive fine e durata. Esiti: completato | interrotto | "in attesa di Ale"
 
 Altri comandi:
-  aggiungi   registra a posteriori una sessione già finita (--inizio e --durata oppure --fine)
+  aggiungi   registra a posteriori una sessione già finita: --durata ("45 min", "1,5 h", "1h30")
+             oppure --inizio e --fine. Senza --inizio: oggi = finisce adesso, giorno passato
+             (--giorno 2026-12-18) = inizia alle 09:00
   aperte     elenca le sessioni senza fine (tutte, o di un --agente)
   mostra     mostra una sessione
   ammetti    autorizza un account Google alla pagina web (UID copiato dalla pagina)
@@ -58,6 +60,39 @@ def leggi_data(testo: str) -> datetime:
 
 def mostra_data(d: datetime | None) -> str:
     return d.astimezone(FUSO).strftime("%Y-%m-%d %H:%M %z") if d else "-"
+
+
+ORA_INIZIO_GIORNI_PASSATI = 9
+
+
+def leggi_durata(testo: str) -> int:
+    """'45', '45 min', '1,5 h', '1h30', '1 ora e 30', '1:30' -> minuti interi (1..1440)."""
+    t = re.sub(r"\s+", " ", str(testo).strip().lower().replace(",", "."))
+    valore = None
+    if m := re.fullmatch(r"(\d+):([0-5]?\d)", t):
+        valore = int(m[1]) * 60 + int(m[2])
+    elif m := re.fullmatch(r"(\d+(?:\.\d+)?) ?(?:h|ore|ora)(?: ?e)? ?(?:(\d{1,2}) ?(?:m|min|minuti|minuto)?)?", t):
+        valore = float(m[1]) * 60 + (int(m[2]) if m[2] else 0)
+    elif m := re.fullmatch(r"(\d+(?:\.\d+)?) ?(?:m|min|minuti|minuto)?", t):
+        valore = float(m[1])
+    if valore is None:
+        raise SystemExit(f"Durata non capita: {testo!r}. Esempi: 45 min, 1,5 h, 1h30")
+    valore = round(valore)
+    if not 1 <= valore <= 1440:
+        raise SystemExit("La durata va da 1 minuto a 24 ore.")
+    return valore
+
+
+def inizio_da_durata(giorno: str | None, durata: int) -> datetime:
+    """Oggi: finisce adesso. Giorno passato: inizia alle 09:00 (ora di Roma)."""
+    oggi = datetime.now(FUSO).date()
+    g = datetime.strptime(giorno, "%Y-%m-%d").date() if giorno else oggi
+    if g > oggi:
+        raise SystemExit("Il giorno è nel futuro.")
+    if g == oggi:
+        mezzanotte = datetime(g.year, g.month, g.day, tzinfo=FUSO)
+        return max(adesso() - timedelta(minutes=durata), mezzanotte)
+    return datetime(g.year, g.month, g.day, ORA_INIZIO_GIORNI_PASSATI, tzinfo=FUSO)
 
 
 def minuti(inizio: datetime, fine: datetime) -> int:
@@ -133,10 +168,18 @@ def cmd_stop(db: Firestore, a) -> None:
 
 
 def cmd_aggiungi(db: Firestore, a) -> None:
-    inizio = leggi_data(a.inizio)
-    if bool(a.durata is not None) == bool(a.fine):
-        raise SystemExit("Indica --durata (minuti) oppure --fine, uno dei due.")
-    fine = leggi_data(a.fine) if a.fine else inizio + timedelta(minutes=a.durata)
+    if bool(a.durata) == bool(a.fine):
+        raise SystemExit("Indica --durata (es. '45 min', '1,5 h') oppure --fine, uno dei due.")
+    if a.fine and not a.inizio:
+        raise SystemExit("Con --fine serve anche --inizio.")
+    if a.inizio and a.giorno:
+        raise SystemExit("Usa --inizio oppure --giorno, non tutti e due.")
+    if a.durata:
+        durata = leggi_durata(a.durata)
+        inizio = leggi_data(a.inizio) if a.inizio else inizio_da_durata(a.giorno, durata)
+        fine = inizio + timedelta(minutes=durata)
+    else:
+        inizio, fine = leggi_data(a.inizio), leggi_data(a.fine)
     if fine < inizio:
         raise SystemExit("La fine è prima dell'inizio.")
     riga = nuova_riga(controlla_ticket(a.ticket), controlla_fase(a.fase), a.agente, a.descrizione,
@@ -202,8 +245,9 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--agente", required=True)
     s.add_argument("--descrizione", default="")
     s.add_argument("--progetto")
-    s.add_argument("--inizio", required=True)
-    s.add_argument("--durata", type=int, help="minuti")
+    s.add_argument("--inizio", help="es. '2026-12-18 09:30'; se manca si calcola dalla durata")
+    s.add_argument("--giorno", help="solo con --durata e senza --inizio, es. 2026-12-18 (default oggi)")
+    s.add_argument("--durata", help="es. '45 min', '1,5 h', '1h30'")
     s.add_argument("--fine")
     s.add_argument("--esito", default="completato")
     s.set_defaults(fn=cmd_aggiungi)

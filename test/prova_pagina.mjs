@@ -109,7 +109,7 @@ try {
   await page.type("#man-ticket", "prova-5");
   await page.select("#man-fase", "Business design");
   await page.$eval("#man-ora", (e) => { e.value = "08:15"; });
-  await page.type("#man-durata", "50");
+  await page.type("#man-durata", "50 min");
   await page.type("#man-descrizione", "Riunione colori");
   await page.click("#man-salva");
   await page.waitForFunction(() => document.querySelectorAll("#righe-ore tr").length === 2);
@@ -156,12 +156,37 @@ try {
   await page.waitForFunction(() => document.querySelectorAll("#righe-ore tr").length === 1);
   verifica(true, "riga eliminata");
 
+  // 10b. Registra durata, senza orari
+  await page.type("#dur-ticket", "prova-2");
+  await page.type("#dur-quanto", "1,5 h");
+  const ante = await testo("#dur-anteprima");
+  verifica(ante === "= 1 h 30", `durata capita: "1,5 h" ${ante}`);
+  const spieg = await testo("#dur-spiegazione");
+  verifica(spieg.includes("finisce adesso"), `spiegazione orario: ${spieg}`);
+  await page.$eval("#dur-data", (e) => { e.value = "2026-12-18"; e.dispatchEvent(new Event("input")); });
+  const spiegPassato = await testo("#dur-spiegazione");
+  verifica(spiegPassato.startsWith("Orario registrato: 09:00–10:30"), `giorno passato: ${spiegPassato}`);
+  await page.$eval("#dur-data", (e) => { e.value = new Date().toLocaleDateString("sv-SE"); e.dispatchEvent(new Event("input")); });
+  await page.click("#form-durata button[type=submit]");
+  await page.waitForFunction(() => document.querySelectorAll("#righe-ore tr").length === 2);
+  verifica((await testo("#totale-settimana")) === "1 h 30", `durata registrata, totale ${await testo("#totale-settimana")}`);
+  await page.waitForFunction(() => document.querySelector("#dur-ticket").value === "");
+  await page.type("#dur-ticket", "PROVA-2");
+  await page.type("#dur-quanto", "tanto");
+  verifica((await testo("#dur-anteprima")).startsWith("non capito"), "durata non valida segnalata subito");
+  await page.click("#form-durata button[type=submit]");
+  await attendi(300);
+  verifica(await visibile("errore-durata"), `e non salvata: "${await testo("#errore-durata")}"`);
+  await page.$eval("#dur-ticket", (e) => { e.value = ""; });
+  await page.$eval("#dur-quanto", (e) => { e.value = ""; e.dispatchEvent(new Event("input")); });
+  await page.screenshot({ path: `${OUT}/5-durata.png`, fullPage: true });
+
   // 11. Vista telefono
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
   await attendi(300);
   await page.screenshot({ path: `${OUT}/4-telefono.png`, fullPage: true });
 
-  const veri = errori.filter((e) => !/permission|PERMISSION|favicon|404|Ticket non valido/.test(e));
+  const veri = errori.filter((e) => !/permission|PERMISSION|favicon|404|Ticket non valido|Durata non capita/.test(e));
   verifica(veri.length === 0, `nessun errore JavaScript ${veri.length ? veri.join(" | ") : ""}`);
   console.log("TUTTO OK");
 } catch (e) { console.log("ERRORI PAGINA:", errori); await page.screenshot({ path: `${OUT}/errore.png` }); throw e;

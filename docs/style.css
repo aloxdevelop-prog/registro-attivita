@@ -115,3 +115,7 @@ table.ore { width: 100%; border-collapse: collapse; font-size: .9rem; }
   .ore td.azioni::before { content: ""; }
   .cronometro { font-size: 2.4rem; }
 }
+
+.anteprima { font-size: .8rem; color: var(--ok); min-height: 1em; }
+.anteprima.male { color: var(--rosso); }
+#dur-spiegazione { margin: 0; }

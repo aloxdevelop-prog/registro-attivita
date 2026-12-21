@@ -82,6 +82,32 @@
         <p id="errore-timer" class="errore" hidden></p>
       </section>
 
+      <section class="scheda" id="scheda-durata">
+        <h2>Registra durata</h2>
+        <p class="tenue piccolo">Per dire solo quanto hai lavorato, senza orari: es. 45 min, 1,5 h, 1h30.</p>
+        <form id="form-durata" class="griglia" autocomplete="off">
+          <label>Ticket
+            <input id="dur-ticket" list="elenco-ticket" placeholder="es. PROVA-2" required>
+          </label>
+          <label>Quanto
+            <input id="dur-quanto" placeholder="es. 45 min o 1,5 h" required>
+            <span id="dur-anteprima" class="anteprima"></span>
+          </label>
+          <label>Fase
+            <select id="dur-fase" class="sel-fase"></select>
+          </label>
+          <label>Giorno
+            <input id="dur-data" type="date" required>
+          </label>
+          <label class="intera">Nota
+            <input id="dur-descrizione" maxlength="500" placeholder="cosa hai fatto">
+          </label>
+          <p id="dur-spiegazione" class="tenue piccolo intera"></p>
+          <button class="primario intera" type="submit">Registra</button>
+        </form>
+        <p id="errore-durata" class="errore" hidden></p>
+      </section>
+
       <section class="scheda">
         <h2>I miei task</h2>
         <ul id="elenco-task" class="elenco"></ul>
@@ -107,8 +133,9 @@
             <label>Ora di inizio
               <input id="man-ora" type="time" required>
             </label>
-            <label>Durata (minuti)
-              <input id="man-durata" type="number" min="1" max="1440" step="1" required>
+            <label>Durata
+              <input id="man-durata" placeholder="es. 45 min o 1,5 h" required>
+              <span id="man-anteprima" class="anteprima"></span>
             </label>
             <label>Esito
               <select id="man-esito" class="sel-esito"></select>

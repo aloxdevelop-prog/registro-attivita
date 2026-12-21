@@ -47,6 +47,38 @@ function durataTesto(min) {
   return `${h} h ${String(m).padStart(2, "0")}`;
 }
 
+// "45", "45 min", "1,5 h", "1h30", "1 ora e 30", "1:30" -> minuti interi (1..1440).
+function leggiDurata(testo) {
+  const t = String(testo).trim().toLowerCase().replace(",", ".").replace(/\s+/g, " ");
+  let m;
+  let minuti = null;
+  if ((m = t.match(/^(\d+):([0-5]?\d)$/))) {
+    minuti = +m[1] * 60 + +m[2];
+  } else if ((m = t.match(/^(\d+(?:\.\d+)?) ?(?:h|ore|ora)(?: ?e)? ?(?:(\d{1,2}) ?(?:m|min|minuti|minuto)?)?$/))) {
+    minuti = +m[1] * 60 + (m[2] ? +m[2] : 0);
+  } else if ((m = t.match(/^(\d+(?:\.\d+)?) ?(?:m|min|minuti|minuto)?$/))) {
+    minuti = +m[1];
+  }
+  if (minuti === null) throw new Error(`Durata non capita: "${testo}". Esempi: 45 min, 1,5 h, 1h30`);
+  minuti = Math.round(minuti);
+  if (minuti < 1 || minuti > 1440) throw new Error("La durata va da 1 minuto a 24 ore.");
+  return minuti;
+}
+
+// Mostra sotto il campo come è stata capita la durata.
+function anteprimaDurata(idCampo, idAnteprima) {
+  const el = $(idAnteprima);
+  const v = $(idCampo).value;
+  if (!v.trim()) { el.textContent = ""; el.classList.remove("male"); return; }
+  try {
+    el.textContent = `= ${durataTesto(leggiDurata(v))}`;
+    el.classList.remove("male");
+  } catch {
+    el.textContent = "non capito (es. 45 min, 1,5 h)";
+    el.classList.add("male");
+  }
+}
+
 function avviso(testo) {
   const el = $("avviso");
   el.textContent = testo;
@@ -297,6 +329,7 @@ function resetManuale() {
   $("man-salva").textContent = "Salva";
   mostra("manuale-modifica", false);
   errore("errore-manuale", null);
+  anteprimaDurata("man-durata", "man-anteprima");
 }
 
 $("annulla-modifica").onclick = resetManuale;
@@ -308,8 +341,7 @@ $("form-manuale").onsubmit = async (ev) => {
     const ticket = normalizzaTicket($("man-ticket").value);
     const inizio = new Date(`${$("man-data").value}T${$("man-ora").value}`);
     if (isNaN(inizio)) throw new Error("Data o ora non valide.");
-    const durata = parseInt($("man-durata").value, 10);
-    if (!(durata > 0 && durata <= 1440)) throw new Error("La durata va da 1 a 1440 minuti.");
+    const durata = leggiDurata($("man-durata").value);
     const dati = {
       progetto: ticket.split("-")[0],
       ticket,
@@ -331,6 +363,7 @@ $("form-manuale").onsubmit = async (ev) => {
       avviso(`Registrati ${durata} minuti su ${ticket}`);
     }
     resetManuale();
+resetDurata();
   } catch (e) {
     errore("errore-manuale", e);
   }
@@ -343,7 +376,8 @@ function correggi(r) {
   $("man-fase").value = r.fase;
   $("man-data").value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   $("man-ora").value = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  $("man-durata").value = Math.max(1, r.durata_min || 1);
+  $("man-durata").value = `${Math.max(1, r.durata_min || 1)} min`;
+  anteprimaDurata("man-durata", "man-anteprima");
   $("man-esito").value = r.esito || "completato";
   $("man-descrizione").value = r.descrizione || "";
   $("man-salva").textContent = "Salva correzione";
@@ -361,6 +395,77 @@ async function elimina(r) {
     avviso(e.code === "permission-denied" ? "Non si può eliminare: riga già su Jira" : e.message);
   }
 }
+
+// --- registra durata (senza orari) ------------------------------------------
+// Regola per l'inizio, che Jira vuole comunque:
+// - giorno di oggi: la sessione finisce adesso, quindi inizio = adesso - durata;
+// - un giorno passato: inizio alle 09:00 di quel giorno.
+const ORA_INIZIO_GIORNI_PASSATI = 9;
+
+function calcolaInizio(dataTesto, minuti) {
+  const oggi = oggiLocale();
+  if (dataTesto > oggi) throw new Error("Il giorno è nel futuro.");
+  if (dataTesto === oggi) {
+    const inizio = new Date(Date.now() - minuti * 60000);
+    const mezzanotte = new Date(`${oggi}T00:00`);
+    return inizio < mezzanotte ? mezzanotte : inizio;
+  }
+  return new Date(`${dataTesto}T${String(ORA_INIZIO_GIORNI_PASSATI).padStart(2, "0")}:00`);
+}
+
+function spiegaDurata() {
+  anteprimaDurata("dur-quanto", "dur-anteprima");
+  const el = $("dur-spiegazione");
+  try {
+    const minuti = leggiDurata($("dur-quanto").value);
+    const inizio = calcolaInizio($("dur-data").value, minuti);
+    const fine = new Date(inizio.getTime() + minuti * 60000);
+    el.textContent = $("dur-data").value === oggiLocale()
+      ? `Orario registrato: ${fmtOra.format(inizio)}–${fmtOra.format(fine)} (finisce adesso).`
+      : `Orario registrato: ${fmtOra.format(inizio)}–${fmtOra.format(fine)} di quel giorno.`;
+  } catch {
+    el.textContent = "";
+  }
+}
+
+function resetDurata() {
+  $("form-durata").reset();
+  $("dur-data").value = oggiLocale();
+  $("dur-fase").value = "UAT";
+  spiegaDurata();
+}
+
+["dur-quanto", "dur-data"].forEach((id) => $(id).addEventListener("input", spiegaDurata));
+$("man-durata").addEventListener("input", () => anteprimaDurata("man-durata", "man-anteprima"));
+
+$("form-durata").onsubmit = async (ev) => {
+  ev.preventDefault();
+  errore("errore-durata", null);
+  try {
+    const ticket = normalizzaTicket($("dur-ticket").value);
+    const minuti = leggiDurata($("dur-quanto").value);
+    const inizio = calcolaInizio($("dur-data").value, minuti);
+    await addDoc(collection(db, "attivita"), {
+      progetto: ticket.split("-")[0],
+      ticket,
+      fase: $("dur-fase").value,
+      agente: AGENTE,
+      descrizione: $("dur-descrizione").value.trim(),
+      inizio: Timestamp.fromDate(inizio),
+      fine: Timestamp.fromMillis(inizio.getTime() + minuti * 60000),
+      durata_min: minuti,
+      esito: "completato",
+      jira_worklog_id: null,
+      origine: "durata",
+      creato_il: serverTimestamp(),
+      aggiornato_il: serverTimestamp(),
+    });
+    avviso(`Registrati ${durataTesto(minuti)} su ${ticket}`);
+    resetDurata();
+  } catch (e) {
+    errore("errore-durata", e);
+  }
+};
 
 // --- le mie ore ------------------------------------------------------------
 function ascoltaSettimana() {
@@ -446,3 +551,4 @@ $("sett-succ").onclick = () => { settimana = new Date(settimana); settimana.setD
 riempiSelect("sel-fase", FASI, "UAT");
 riempiSelect("sel-esito", ESITI, "completato");
 resetManuale();
+resetDurata();

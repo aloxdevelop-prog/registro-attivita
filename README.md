@@ -22,13 +22,18 @@ ID=$(python scripts/registro.py start --ticket PROVA-1 --fase Sviluppo --agente 
 python scripts/registro.py stop "$ID" --esito completato      # oppure interrotto / "in attesa di Ale"
 python scripts/registro.py aperte                              # sessioni rimaste aperte
 python scripts/registro.py aggiungi --ticket VOL-3 --fase Analisi --agente Analista \
-       --inizio "2026-12-18 09:30" --durata 45 --descrizione "registrata a posteriori"
+       --durata "1,5 h" --descrizione "registrata a posteriori"     # oggi: finisce adesso
+python scripts/registro.py aggiungi --ticket VOL-3 --fase Analisi --agente Analista \
+       --durata "45 min" --giorno 2026-12-18                         # giorno passato: dalle 09:00
 ```
 
 Variabili d'ambiente:
 - `FIREBASE_SERVICE_ACCOUNT`: contenuto JSON della chiave di servizio, su una riga (ambiente Claude).
 - `FIREBASE_SERVICE_ACCOUNT_FILE`: in alternativa, percorso del file `.json` o della cartella che lo contiene. Sul PC di Ale la chiave sta in `C:\LocalCommonDev\ale-pm-registro\` (fuori dai repository).
 - `FIRESTORE_EMULATOR_HOST` + `FIREBASE_PROJECT_ID`: solo per i test sull'emulatore.
+
+Durata senza orari (pagina "Registra durata" e `aggiungi --durata`): se il giorno è oggi la sessione
+finisce adesso (inizio = adesso - durata), se è un giorno passato inizia alle 09:00. Jira vuole comunque un inizio.
 
 Valori ammessi: fasi `Brainstorming, Analisi, Business design, Sviluppo, Test, UAT, Produzione`;
 esiti `completato, interrotto, in attesa di Ale`. Orari nel fuso Europe/Rome.
@@ -50,7 +55,7 @@ Agenti: `Analista`, `Sviluppatore`, `Tester`, `Orchestratore`; la pagina web scr
 | durata_min | intero o null | calcolata alla chiusura |
 | esito | stringa o null | |
 | jira_worklog_id | stringa o null | null = non ancora sincronizzata |
-| origine | stringa | `script`, `manuale`, `timer` |
+| origine | stringa | `script`, `manuale`, `timer`, `durata` (solo quantità, inizio calcolato) |
 | creato_il, aggiornato_il | timestamp | |
 
 **`ticket/{CHIAVE}`** – copia minima dei ticket Jira per la pagina (la scrive solo `sincronizza_jira.py`)
