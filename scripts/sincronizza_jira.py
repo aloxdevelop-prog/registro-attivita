@@ -105,7 +105,9 @@ def cmd_ticket(db: Firestore, jira: Jira, a) -> None:
     if not id_ale:
         print("Attenzione: account Jira di Ale non impostato (comando imposta-ale): nessun ticket risulterà suo.")
     progetti = a.progetti.split(",") if a.progetti else jira.progetti()
-    jql = f"project in ({', '.join(progetti)}) ORDER BY key"
+    # Se il token non può elencare i progetti, si cercano tutti i ticket visibili.
+    jql = (f"project in ({', '.join(progetti)}) ORDER BY key" if progetti
+           else "created >= -36500d ORDER BY key")
     campo_fase = jira.id_campo("Fase", jql)
     campi = ["summary", "status", "assignee", "issuetype"] + ([campo_fase] if campo_fase else [])
     ora = datetime.now(timezone.utc).replace(microsecond=0)
@@ -124,7 +126,7 @@ def cmd_ticket(db: Firestore, jira: Jira, a) -> None:
             "aggiornato_il": ora,
         })
         n += 1
-    print(f"Ticket copiati da Jira: {n} (progetti {', '.join(progetti)}).")
+    print(f"Ticket copiati da Jira: {n} (progetti {', '.join(progetti) or 'tutti quelli visibili'}).")
 
 
 def main(argv: list[str] | None = None) -> None:
