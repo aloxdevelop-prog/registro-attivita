@@ -47,6 +47,38 @@ function durataTesto(min) {
   return `${h} h ${String(m).padStart(2, "0")}`;
 }
 
+// "45", "45 min", "1,5 h", "1h30", "1 ora e 30", "1:30" -> minuti interi (1..1440).
+function leggiDurata(testo) {
+  const t = String(testo).trim().toLowerCase().replace(",", ".").replace(/\s+/g, " ");
+  let m;
+  let minuti = null;
+  if ((m = t.match(/^(\d+):([0-5]?\d)$/))) {
+    minuti = +m[1] * 60 + +m[2];
+  } else if ((m = t.match(/^(\d+(?:\.\d+)?) ?(?:h|ore|ora)(?: ?e)? ?(?:(\d{1,2}) ?(?:m|min|minuti|minuto)?)?$/))) {
+    minuti = +m[1] * 60 + (m[2] ? +m[2] : 0);
+  } else if ((m = t.match(/^(\d+(?:\.\d+)?) ?(?:m|min|minuti|minuto)?$/))) {
+    minuti = +m[1];
+  }
+  if (minuti === null) throw new Error(`Durata non capita: "${testo}". Esempi: 45 min, 1,5 h, 1h30`);
+  minuti = Math.round(minuti);
+  if (minuti < 1 || minuti > 1440) throw new Error("La durata va da 1 minuto a 24 ore.");
+  return minuti;
+}
+
+// Mostra sotto il campo come è stata capita la durata.
+function anteprimaDurata(idCampo, idAnteprima) {
+  const el = $(idAnteprima);
+  const v = $(idCampo).value;
+  if (!v.trim()) { el.textContent = ""; el.classList.remove("male"); return; }
+  try {
+    el.textContent = `= ${durataTesto(leggiDurata(v))}`;
+    el.classList.remove("male");
+  } catch {
+    el.textContent = "non capito (es. 45 min, 1,5 h)";
+    el.classList.add("male");
+  }
+}
+
 function avviso(testo) {
   const el = $("avviso");
   el.textContent = testo;
@@ -140,24 +172,49 @@ async function avvia(utente) {
   ascoltaSettimana();
 }
 
-// --- ticket (I miei task) ------------------------------------------------
+// --- ticket (I miei task e controllo dei codici) --------------------------
+// La raccolta "ticket" è una copia dei ticket Jira (la scrive sincronizza_jira.py).
+let tuttiTicket = new Map();         // chiave -> dati, tutti i ticket copiati da Jira
+let ticketCaricati = false;
+
 function ascoltaTicket() {
-  const parziali = { assegnati: [], uat: [] };
-  const aggiorna = () => {
-    ticketNoti = new Map();
-    [...parziali.assegnati, ...parziali.uat].forEach((t) => ticketNoti.set(t.chiave, t));
+  stopAscolti.push(onSnapshot(collection(db, "ticket"), (snap) => {
+    tuttiTicket = new Map(snap.docs.map((d) => [d.id, { chiave: d.id, ...d.data() }]));
+    ticketCaricati = true;
+    ticketNoti = new Map([...tuttiTicket].filter(([, t]) =>
+      !STATI_CHIUSI.includes(t.stato) && (t.assegnato_ad_ale || t.stato === "In UAT")));
     disegnaTicket();
+  }, (e) => console.error("ticket", e)));
+}
+
+// Controlla che il ticket esista su Jira (cioè nella copia) e non sia eliminato.
+function ticketValido(v) {
+  const t = normalizzaTicket(v);
+  if (ticketCaricati && tuttiTicket.size > 0) {
+    const info = tuttiTicket.get(t);
+    if (!info) throw new Error(`${t} non esiste su Jira. Se l'hai appena creato, chiedi di aggiornare l'elenco dei ticket.`);
+    if (info.stato === "Eliminato") throw new Error(`${t} è nello stato Eliminato: scegli un altro ticket.`);
+  }
+  return t;
+}
+
+// Quando si sceglie un ticket, propone la sua fase e mostra il titolo.
+function collegaCampoTicket(idTicket, idFase) {
+  const campo = $(idTicket);
+  let nota = campo.parentElement.querySelector(".titolo-ticket");
+  if (!nota) {
+    nota = document.createElement("span");
+    nota.className = "titolo-ticket";
+    campo.after(nota);
+  }
+  const aggiorna = () => {
+    const t = tuttiTicket.get(campo.value.trim().toUpperCase());
+    nota.textContent = t ? t.titolo || "" : "";
+    if (t && FASI.includes(t.fase)) $(idFase).value = t.fase;
   };
-  const gestisci = (nome) => (snap) => {
-    parziali[nome] = snap.docs.map((d) => ({ chiave: d.id, ...d.data() }))
-      .filter((t) => !STATI_CHIUSI.includes(t.stato));
-    aggiorna();
-  };
-  const err = (e) => console.error("ticket", e);
-  stopAscolti.push(
-    onSnapshot(query(collection(db, "ticket"), where("assegnato_ad_ale", "==", true)), gestisci("assegnati"), err),
-    onSnapshot(query(collection(db, "ticket"), where("stato", "==", "In UAT")), gestisci("uat"), err),
-  );
+  campo.addEventListener("input", aggiorna);
+  campo.addEventListener("change", aggiorna);
+  campo.form.addEventListener("reset", () => setTimeout(aggiorna));
 }
 
 function disegnaTicket() {
@@ -168,8 +225,15 @@ function disegnaTicket() {
   const elenco = [...ticketNoti.values()].sort((a, b) =>
     (a.stato === "In UAT" ? 0 : 1) - (b.stato === "In UAT" ? 0 : 1) || a.chiave.localeCompare(b.chiave, "it", { numeric: true }));
   mostra("task-vuoto", elenco.length === 0);
+  const perLista = [...tuttiTicket.values()].filter((t) => t.stato !== "Eliminato").sort((a, b) =>
+    (a.stato === "Fatto" ? 1 : 0) - (b.stato === "Fatto" ? 1 : 0) || a.chiave.localeCompare(b.chiave, "it", { numeric: true }));
+  for (const t of perLista) {
+    const o = document.createElement("option");
+    o.value = t.chiave;
+    o.label = `${t.titolo || ""}${t.stato ? ` (${t.stato})` : ""}`;
+    dl.append(o);
+  }
   for (const t of elenco) {
-    dl.append(new Option(`${t.chiave} ${t.titolo || ""}`.trim(), t.chiave));
     const li = document.createElement("li");
     const testo = document.createElement("div");
     const titolo = document.createElement("div");
@@ -226,7 +290,7 @@ async function avviaTimer(ticketGrezzo, fase, descrizione) {
   errore("errore-timer", null);
   try {
     if (sessioneAttiva) throw new Error("C'è già un timer attivo: fermalo prima.");
-    const ticket = normalizzaTicket(ticketGrezzo);
+    const ticket = ticketValido(ticketGrezzo);
     await addDoc(collection(db, "attivita"), {
       progetto: ticket.split("-")[0],
       ticket,
@@ -297,6 +361,7 @@ function resetManuale() {
   $("man-salva").textContent = "Salva";
   mostra("manuale-modifica", false);
   errore("errore-manuale", null);
+  anteprimaDurata("man-durata", "man-anteprima");
 }
 
 $("annulla-modifica").onclick = resetManuale;
@@ -305,11 +370,10 @@ $("form-manuale").onsubmit = async (ev) => {
   ev.preventDefault();
   errore("errore-manuale", null);
   try {
-    const ticket = normalizzaTicket($("man-ticket").value);
+    const ticket = ticketValido($("man-ticket").value);
     const inizio = new Date(`${$("man-data").value}T${$("man-ora").value}`);
     if (isNaN(inizio)) throw new Error("Data o ora non valide.");
-    const durata = parseInt($("man-durata").value, 10);
-    if (!(durata > 0 && durata <= 1440)) throw new Error("La durata va da 1 a 1440 minuti.");
+    const durata = leggiDurata($("man-durata").value);
     const dati = {
       progetto: ticket.split("-")[0],
       ticket,
@@ -331,6 +395,10 @@ $("form-manuale").onsubmit = async (ev) => {
       avviso(`Registrati ${durata} minuti su ${ticket}`);
     }
     resetManuale();
+resetDurata();
+collegaCampoTicket("avvia-ticket", "avvia-fase");
+collegaCampoTicket("man-ticket", "man-fase");
+collegaCampoTicket("dur-ticket", "dur-fase");
   } catch (e) {
     errore("errore-manuale", e);
   }
@@ -343,7 +411,8 @@ function correggi(r) {
   $("man-fase").value = r.fase;
   $("man-data").value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   $("man-ora").value = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  $("man-durata").value = Math.max(1, r.durata_min || 1);
+  $("man-durata").value = `${Math.max(1, r.durata_min || 1)} min`;
+  anteprimaDurata("man-durata", "man-anteprima");
   $("man-esito").value = r.esito || "completato";
   $("man-descrizione").value = r.descrizione || "";
   $("man-salva").textContent = "Salva correzione";
@@ -361,6 +430,77 @@ async function elimina(r) {
     avviso(e.code === "permission-denied" ? "Non si può eliminare: riga già su Jira" : e.message);
   }
 }
+
+// --- registra durata (senza orari) ------------------------------------------
+// Regola per l'inizio, che Jira vuole comunque:
+// - giorno di oggi: la sessione finisce adesso, quindi inizio = adesso - durata;
+// - un giorno passato: inizio alle 09:00 di quel giorno.
+const ORA_INIZIO_GIORNI_PASSATI = 9;
+
+function calcolaInizio(dataTesto, minuti) {
+  const oggi = oggiLocale();
+  if (dataTesto > oggi) throw new Error("Il giorno è nel futuro.");
+  if (dataTesto === oggi) {
+    const inizio = new Date(Date.now() - minuti * 60000);
+    const mezzanotte = new Date(`${oggi}T00:00`);
+    return inizio < mezzanotte ? mezzanotte : inizio;
+  }
+  return new Date(`${dataTesto}T${String(ORA_INIZIO_GIORNI_PASSATI).padStart(2, "0")}:00`);
+}
+
+function spiegaDurata() {
+  anteprimaDurata("dur-quanto", "dur-anteprima");
+  const el = $("dur-spiegazione");
+  try {
+    const minuti = leggiDurata($("dur-quanto").value);
+    const inizio = calcolaInizio($("dur-data").value, minuti);
+    const fine = new Date(inizio.getTime() + minuti * 60000);
+    el.textContent = $("dur-data").value === oggiLocale()
+      ? `Orario registrato: ${fmtOra.format(inizio)}–${fmtOra.format(fine)} (finisce adesso).`
+      : `Orario registrato: ${fmtOra.format(inizio)}–${fmtOra.format(fine)} di quel giorno.`;
+  } catch {
+    el.textContent = "";
+  }
+}
+
+function resetDurata() {
+  $("form-durata").reset();
+  $("dur-data").value = oggiLocale();
+  $("dur-fase").value = "UAT";
+  spiegaDurata();
+}
+
+["dur-quanto", "dur-data"].forEach((id) => $(id).addEventListener("input", spiegaDurata));
+$("man-durata").addEventListener("input", () => anteprimaDurata("man-durata", "man-anteprima"));
+
+$("form-durata").onsubmit = async (ev) => {
+  ev.preventDefault();
+  errore("errore-durata", null);
+  try {
+    const ticket = ticketValido($("dur-ticket").value);
+    const minuti = leggiDurata($("dur-quanto").value);
+    const inizio = calcolaInizio($("dur-data").value, minuti);
+    await addDoc(collection(db, "attivita"), {
+      progetto: ticket.split("-")[0],
+      ticket,
+      fase: $("dur-fase").value,
+      agente: AGENTE,
+      descrizione: $("dur-descrizione").value.trim(),
+      inizio: Timestamp.fromDate(inizio),
+      fine: Timestamp.fromMillis(inizio.getTime() + minuti * 60000),
+      durata_min: minuti,
+      esito: "completato",
+      jira_worklog_id: null,
+      origine: "durata",
+      creato_il: serverTimestamp(),
+      aggiornato_il: serverTimestamp(),
+    });
+    avviso(`Registrati ${durataTesto(minuti)} su ${ticket}`);
+    resetDurata();
+  } catch (e) {
+    errore("errore-durata", e);
+  }
+};
 
 // --- le mie ore ------------------------------------------------------------
 function ascoltaSettimana() {
@@ -446,3 +586,7 @@ $("sett-succ").onclick = () => { settimana = new Date(settimana); settimana.setD
 riempiSelect("sel-fase", FASI, "UAT");
 riempiSelect("sel-esito", ESITI, "completato");
 resetManuale();
+resetDurata();
+collegaCampoTicket("avvia-ticket", "avvia-fase");
+collegaCampoTicket("man-ticket", "man-fase");
+collegaCampoTicket("dur-ticket", "dur-fase");

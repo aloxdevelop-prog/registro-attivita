@@ -8,6 +8,7 @@ come worklog tramite `sincronizza_jira.py`.
 |---|---|
 | `docs/` | Mini UI web per Ale (GitHub Pages pubblica questa cartella) |
 | `scripts/registro.py` | Comandi per gli agenti: `start`, `stop`, `aggiungi`, `aperte`, `mostra`, `ammetti` |
+| `scripts/sincronizza_jira.py` | `ticket`: copia i ticket Jira nel registro (lista e controllo codici nella pagina); `imposta-ale` |
 | `scripts/firestore_rest.py` | Accesso a Firestore via REST con la chiave di servizio |
 | `firestore.rules` | Regole di sicurezza (da pubblicare nella console Firebase) |
 | `test/` | Test delle regole e della pagina sull'emulatore Firebase |
@@ -22,13 +23,18 @@ ID=$(python scripts/registro.py start --ticket PROVA-1 --fase Sviluppo --agente 
 python scripts/registro.py stop "$ID" --esito completato      # oppure interrotto / "in attesa di Ale"
 python scripts/registro.py aperte                              # sessioni rimaste aperte
 python scripts/registro.py aggiungi --ticket VOL-3 --fase Analisi --agente Analista \
-       --inizio "2026-12-18 09:30" --durata 45 --descrizione "registrata a posteriori"
+       --durata "1,5 h" --descrizione "registrata a posteriori"     # oggi: finisce adesso
+python scripts/registro.py aggiungi --ticket VOL-3 --fase Analisi --agente Analista \
+       --durata "45 min" --giorno 2026-12-18                         # giorno passato: dalle 09:00
 ```
 
 Variabili d'ambiente:
 - `FIREBASE_SERVICE_ACCOUNT`: contenuto JSON della chiave di servizio, su una riga (ambiente Claude).
 - `FIREBASE_SERVICE_ACCOUNT_FILE`: in alternativa, percorso del file `.json` o della cartella che lo contiene. Sul PC di Ale la chiave sta in `C:\LocalCommonDev\ale-pm-registro\` (fuori dai repository).
 - `FIRESTORE_EMULATOR_HOST` + `FIREBASE_PROJECT_ID`: solo per i test sull'emulatore.
+
+Durata senza orari (pagina "Registra durata" e `aggiungi --durata`): se il giorno è oggi la sessione
+finisce adesso (inizio = adesso - durata), se è un giorno passato inizia alle 09:00. Jira vuole comunque un inizio.
 
 Valori ammessi: fasi `Brainstorming, Analisi, Business design, Sviluppo, Test, UAT, Produzione`;
 esiti `completato, interrotto, in attesa di Ale`. Orari nel fuso Europe/Rome.
@@ -50,7 +56,7 @@ Agenti: `Analista`, `Sviluppatore`, `Tester`, `Orchestratore`; la pagina web scr
 | durata_min | intero o null | calcolata alla chiusura |
 | esito | stringa o null | |
 | jira_worklog_id | stringa o null | null = non ancora sincronizzata |
-| origine | stringa | `script`, `manuale`, `timer` |
+| origine | stringa | `script`, `manuale`, `timer`, `durata` (solo quantità, inizio calcolato) |
 | creato_il, aggiornato_il | timestamp | |
 
 **`ticket/{CHIAVE}`** – copia minima dei ticket Jira per la pagina (la scrive solo `sincronizza_jira.py`)
@@ -60,11 +66,19 @@ Agenti: `Analista`, `Sviluppatore`, `Tester`, `Orchestratore`; la pagina web scr
 | titolo | stringa | summary Jira |
 | stato | stringa | `Da fare`, `In corso`, `Attesa OK`, `In UAT`, `Fatto`, `Eliminato` |
 | fase | stringa | campo Fase |
+| tipo | stringa | Epic, Story, Task, Bug, Change Request |
 | progetto | stringa | |
 | assegnato_ad_ale | booleano | true se l'assegnatario è Ale |
 | aggiornato_il | timestamp | |
 
-La pagina mostra i ticket con `assegnato_ad_ale = true` oppure `stato = "In UAT"`, esclusi Fatto ed Eliminato.
+La pagina usa tutta la raccolta per l'elenco selezionabile e rifiuta un codice che non c'è (o è Eliminato).
+"I miei task" mostra i ticket con `assegnato_ad_ale = true` oppure `stato = "In UAT"`, esclusi Fatto ed Eliminato.
+
+**`config/jira`** – `account_id_ale` (chi è Ale su Jira), salvato con `sincronizza_jira.py imposta-ale --da-ticket PROVA-2`.
+Chiusa alla pagina.
+
+Aggiornare i ticket: `python scripts/sincronizza_jira.py ticket` (credenziali `JIRA_EMAIL_<RUOLO>`/`JIRA_TOKEN_<RUOLO>`,
+ruolo da `JIRA_RUOLO`, predefinito SVILUPPO). Gli agenti lo lanciano a fine attività.
 
 **`utenti_ammessi/{uid}`** – account Google ammessi alla pagina (`nome`, `ammesso_il`).
 Si aggiunge con `registro.py ammetti <uid>`.
