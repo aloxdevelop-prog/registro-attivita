@@ -74,7 +74,16 @@ Sul tuo PC, per lanciare gli script da VS Code, basta invece impostare il percor
 $env:FIREBASE_SERVICE_ACCOUNT_FILE = "C:\LocalCommonDev\ale-pm-registro"
 ```
 
-## 8. Pubblica la pagina su GitHub Pages
+## 8. Copia il repository sul tuo PC
+
+1. Apri **GitHub Desktop > File > Clone repository**.
+2. Scheda **GitHub.com**, scegli `aloxdevelop-prog/registro-attivita`.
+3. **Local path**: `C:\LocalCommonDev\registro-attivita`. **Clone**.
+4. Il codice sta lì, la chiave resta separata in `C:\LocalCommonDev\ale-pm-registro`. Non mettere mai la chiave dentro la cartella del repository.
+5. Solo se vuoi lanciare gli script dal PC: in VS Code apri un terminale nella cartella e lancia
+   `pip install -r scripts\requirements.txt`.
+
+## 9. Pubblica la pagina su GitHub Pages
 
 GitHub Pages gratuito funziona solo con repository **pubblici**. Nel codice non ci sono segreti né la tua email: i dati restano protetti dalle regole del passo 3.
 
@@ -82,7 +91,7 @@ GitHub Pages gratuito funziona solo con repository **pubblici**. Nel codice non 
 2. **Settings > Pages**: Source = **Deploy from a branch**, Branch = **main**, cartella **/docs**. **Save**.
 3. Dopo un paio di minuti la pagina è su `https://aloxdevelop-prog.github.io/registro-attivita/`.
 
-## 9. Primo accesso alla pagina
+## 10. Primo accesso alla pagina
 
 1. Apri la pagina e clicca **Accedi con Google**.
 2. Compare "Account non ancora autorizzato" con un codice (UID). Clicca **Copia** e incollalo in chat (non è un segreto).
