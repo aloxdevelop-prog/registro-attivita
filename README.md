@@ -27,7 +27,7 @@ python scripts/registro.py aggiungi --ticket VOL-3 --fase Analisi --agente Anali
 
 Variabili d'ambiente:
 - `FIREBASE_SERVICE_ACCOUNT`: contenuto JSON della chiave di servizio, su una riga (ambiente Claude).
-- `FIREBASE_SERVICE_ACCOUNT_FILE`: in alternativa, percorso del file `.json` (PC di Ale).
+- `FIREBASE_SERVICE_ACCOUNT_FILE`: in alternativa, percorso del file `.json` o della cartella che lo contiene. Sul PC di Ale la chiave sta in `C:\LocalCommonDev\ale-pm-registro\` (fuori dai repository).
 - `FIRESTORE_EMULATOR_HOST` + `FIREBASE_PROJECT_ID`: solo per i test sull'emulatore.
 
 Valori ammessi: fasi `Brainstorming, Analisi, Business design, Sviluppo, Test, UAT, Produzione`;

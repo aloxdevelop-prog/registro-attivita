@@ -51,17 +51,17 @@ Cosa fanno: alla pagina web entra solo un account autorizzato (tu), puoi modific
 
 1. **Impostazioni progetto > Account di servizio** (Service accounts).
 2. **Genera nuova chiave privata > Genera chiave**. Si scarica un file `.json`.
-3. Spostalo in una cartella **fuori** da qualsiasi repository, ad esempio
-   `C:\LocalPersonalDev\_segreti\ale-pm-registro.json`. Non caricarlo su GitHub e non incollarlo in chat.
+3. Spostalo nella cartella dei segreti comuni, **fuori** da qualsiasi repository:
+   `C:\LocalCommonDev\ale-pm-registro\`. Non caricarlo su GitHub e non incollarlo in chat.
 
 ## 7. Metti la chiave nell'ambiente Claude
 
 La chiave va messa su una riga sola. Su Windows:
 
 1. Apri **PowerShell**.
-2. Incolla questo comando (cambia il percorso se hai usato un'altra cartella) e premi Invio:
+2. Incolla questo comando e premi Invio (prende l'unico file .json della cartella):
    ```powershell
-   Get-Content "C:\LocalPersonalDev\_segreti\ale-pm-registro.json" -Raw | ConvertFrom-Json | ConvertTo-Json -Compress -Depth 5 | Set-Clipboard
+   Get-ChildItem "C:\LocalCommonDev\ale-pm-registro\*.json" | Select-Object -First 1 | Get-Content -Raw | ConvertFrom-Json | ConvertTo-Json -Compress -Depth 5 | Set-Clipboard
    ```
    Ora la chiave, su una riga, è negli appunti.
 3. Apri le impostazioni del progetto Claude: **Project settings > Cloud environment > rotella accanto all'ambiente "Default"**.
@@ -71,7 +71,7 @@ La chiave va messa su una riga sola. Su Windows:
 
 Sul tuo PC, per lanciare gli script da VS Code, basta invece impostare il percorso del file:
 ```powershell
-$env:FIREBASE_SERVICE_ACCOUNT_FILE = "C:\LocalPersonalDev\_segreti\ale-pm-registro.json"
+$env:FIREBASE_SERVICE_ACCOUNT_FILE = "C:\LocalCommonDev\ale-pm-registro"
 ```
 
 ## 8. Pubblica la pagina su GitHub Pages

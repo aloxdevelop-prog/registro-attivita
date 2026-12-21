@@ -5,7 +5,8 @@ solo `requests` e `google-auth`, così funziona uguale dal cloud Claude e dal PC
 
 Da dove prende la chiave di servizio (in quest'ordine):
   1. FIREBASE_SERVICE_ACCOUNT       = il contenuto JSON della chiave (segreto ambiente Claude)
-  2. FIREBASE_SERVICE_ACCOUNT_FILE  = il percorso del file .json (comodo sul PC)
+  2. FIREBASE_SERVICE_ACCOUNT_FILE  = il percorso del file .json, o della cartella che lo contiene
+                                      (sul PC di Ale: C:\\LocalCommonDev\\ale-pm-registro)
 Se è impostata FIRESTORE_EMULATOR_HOST (es. localhost:8080) usa l'emulatore locale
 e non serve nessuna chiave: basta FIREBASE_PROJECT_ID.
 """
@@ -165,6 +166,11 @@ def _leggi_chiave_servizio() -> dict:
             raise FirestoreError("FIREBASE_SERVICE_ACCOUNT non contiene un JSON valido.") from e
     percorso = os.environ.get("FIREBASE_SERVICE_ACCOUNT_FILE")
     if percorso:
+        if os.path.isdir(percorso):
+            file_json = sorted(f for f in os.listdir(percorso) if f.lower().endswith(".json"))
+            if len(file_json) != 1:
+                raise FirestoreError(f"Nella cartella {percorso} serve esattamente un file .json (trovati {len(file_json)}).")
+            percorso = os.path.join(percorso, file_json[0])
         with open(percorso, encoding="utf-8") as f:
             return json.load(f)
     raise FirestoreError(
