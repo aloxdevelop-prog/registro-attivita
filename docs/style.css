@@ -120,3 +120,10 @@ table.ore { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .anteprima.male { color: var(--rosso); }
 #dur-spiegazione { margin: 0; }
 .titolo-ticket { font-size: .8rem; color: var(--tenue); min-height: 1em; }
+
+.interruttore { display: inline-flex; border: 1px solid var(--bordo); border-radius: 8px; overflow: hidden; }
+.interruttore button { border-radius: 0; background: #fff; color: var(--testo); padding: 6px 12px; font-size: .85rem; }
+.interruttore button.attivo { background: var(--primario); color: #fff; }
+#cerca-ticket { margin: 12px 0 4px; }
+.azioni-ticket { display: flex; gap: 6px; flex-shrink: 0; }
+#altri-ticket { margin-top: 4px; }

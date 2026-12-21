@@ -217,23 +217,62 @@ function collegaCampoTicket(idTicket, idFase) {
   campo.form.addEventListener("reset", () => setTimeout(aggiorna));
 }
 
+// Filtro dell'elenco: "miei" (assegnati ad Ale o In UAT) oppure "tutti" gli aperti, più la ricerca.
+let filtroTicket = "miei";
+let mostraTuttiRisultati = false;
+const MAX_RIGHE_TICKET = 8;
+const ordinaChiave = (a, b) => a.chiave.localeCompare(b.chiave, "it", { numeric: true });
+
+function ticketDelFiltro() {
+  const aperti = [...tuttiTicket.values()].filter((t) => !STATI_CHIUSI.includes(t.stato));
+  return filtroTicket === "miei" ? [...ticketNoti.values()] : aperti;
+}
+
+function impostaFiltro(f) {
+  filtroTicket = f;
+  mostraTuttiRisultati = false;
+  $("filtro-miei").classList.toggle("attivo", f === "miei");
+  $("filtro-tutti").classList.toggle("attivo", f === "tutti");
+  $("filtro-miei").setAttribute("aria-pressed", f === "miei");
+  $("filtro-tutti").setAttribute("aria-pressed", f === "tutti");
+  disegnaTicket();
+}
+
 function disegnaTicket() {
   const ul = $("elenco-task");
   const dl = $("elenco-ticket");
   ul.innerHTML = "";
   dl.innerHTML = "";
-  const elenco = [...ticketNoti.values()].sort((a, b) =>
-    (a.stato === "In UAT" ? 0 : 1) - (b.stato === "In UAT" ? 0 : 1) || a.chiave.localeCompare(b.chiave, "it", { numeric: true }));
-  mostra("task-vuoto", elenco.length === 0);
-  const perLista = [...tuttiTicket.values()].filter((t) => t.stato !== "Eliminato").sort((a, b) =>
-    (a.stato === "Fatto" ? 1 : 0) - (b.stato === "Fatto" ? 1 : 0) || a.chiave.localeCompare(b.chiave, "it", { numeric: true }));
-  for (const t of perLista) {
+
+  // Suggerimenti dei campi Ticket: quelli del filtro scelto.
+  for (const t of ticketDelFiltro().sort(ordinaChiave)) {
     const o = document.createElement("option");
     o.value = t.chiave;
     o.label = `${t.titolo || ""}${t.stato ? ` (${t.stato})` : ""}`;
     dl.append(o);
   }
-  for (const t of elenco) {
+
+  const cerca = $("cerca-ticket").value.trim().toLowerCase();
+  const elenco = ticketDelFiltro()
+    .filter((t) => !cerca || t.chiave.toLowerCase().includes(cerca) || (t.titolo || "").toLowerCase().includes(cerca))
+    .sort((a, b) => (a.stato === "In UAT" ? 0 : 1) - (b.stato === "In UAT" ? 0 : 1) || ordinaChiave(a, b));
+  const visibili = mostraTuttiRisultati ? elenco : elenco.slice(0, MAX_RIGHE_TICKET);
+
+  const vuoto = $("task-vuoto");
+  vuoto.hidden = elenco.length > 0;
+  if (!tuttiTicket.size) vuoto.textContent = "Nessun ticket ancora copiato da Jira: puoi scrivere il codice a mano.";
+  else if (cerca) vuoto.textContent = filtroTicket === "miei"
+    ? `Nessuno dei tuoi ticket corrisponde a "${$("cerca-ticket").value.trim()}". Prova con "Tutti gli aperti".`
+    : `Nessun ticket aperto corrisponde a "${$("cerca-ticket").value.trim()}".`;
+  else vuoto.textContent = filtroTicket === "miei"
+    ? "Nessun ticket assegnato a te. Passa a \"Tutti gli aperti\" per cercarne un altro."
+    : "Nessun ticket aperto.";
+
+  const altri = $("altri-ticket");
+  altri.hidden = elenco.length <= visibili.length;
+  altri.textContent = `Mostra tutti (${elenco.length})`;
+
+  for (const t of visibili) {
     const li = document.createElement("li");
     const testo = document.createElement("div");
     const titolo = document.createElement("div");
@@ -242,17 +281,39 @@ function disegnaTicket() {
     titolo.append(chiave, ` ${t.titolo || ""}`);
     const meta = document.createElement("div");
     meta.className = "tenue piccolo";
-    meta.textContent = [t.stato, t.fase].filter(Boolean).join(" · ");
+    meta.textContent = [t.stato, t.fase, t.assegnato_ad_ale ? "assegnato a te" : ""].filter(Boolean).join(" · ");
     testo.append(titolo, meta);
+    const azioni = document.createElement("div");
+    azioni.className = "azioni-ticket";
     const b = document.createElement("button");
     b.className = "secondario piccolo";
     b.textContent = "Avvia";
+    b.title = "Avvia il timer su questo ticket";
     b.disabled = !!sessioneAttiva;
     b.onclick = () => avviaTimer(t.chiave, FASI.includes(t.fase) ? t.fase : "UAT", t.titolo || "");
-    li.append(testo, b);
+    const d = document.createElement("button");
+    d.className = "secondario piccolo";
+    d.textContent = "Durata";
+    d.title = "Registra quanto hai lavorato su questo ticket";
+    d.onclick = () => {
+      $("dur-ticket").value = t.chiave;
+      $("dur-ticket").dispatchEvent(new Event("input"));
+      $("scheda-durata").scrollIntoView({ behavior: "smooth", block: "center" });
+      $("dur-quanto").focus({ preventScroll: true });
+    };
+    azioni.append(b, d);
+    li.append(testo, azioni);
     ul.append(li);
   }
 }
+
+$("filtro-miei").onclick = () => impostaFiltro("miei");
+$("filtro-tutti").onclick = () => impostaFiltro("tutti");
+$("cerca-ticket").addEventListener("input", () => {
+  mostraTuttiRisultati = false;
+  disegnaTicket();
+});
+$("altri-ticket").onclick = () => { mostraTuttiRisultati = true; disegnaTicket(); };
 
 // --- timer ---------------------------------------------------------------
 function ascoltaSessioneAttiva() {
