@@ -75,6 +75,7 @@ try {
   });
   await scriviAdmin("ticket/PROVA-2", { titolo: s("UAT pagina contatore"), stato: s("In UAT"), fase: s("UAT"), assegnato_ad_ale: { booleanValue: true } });
   await scriviAdmin("ticket/PROVA-5", { titolo: s("Decidere colori"), stato: s("Attesa OK"), fase: s("Business design"), assegnato_ad_ale: { booleanValue: true } });
+  await scriviAdmin("ticket/PROVA-7", { titolo: s("Pagina statistiche"), stato: s("Da fare"), fase: s("Sviluppo"), assegnato_ad_ale: { booleanValue: false } });
   await scriviAdmin("ticket/PROVA-4", { titolo: s("Vecchio"), stato: s("Fatto"), fase: s("UAT"), assegnato_ad_ale: { booleanValue: true } });
   await page.click("#riprova");
   await page.waitForSelector("#vista-app:not([hidden])", { timeout: 10000 });
@@ -189,7 +190,21 @@ try {
   const tit = await page.$eval("#scheda-durata .titolo-ticket", (e) => e.textContent);
   verifica(fase === "Business design" && tit === "Decidere colori", `ticket scelto: titolo "${tit}", fase ${fase}`);
   const opzioni = await page.$$eval("#elenco-ticket option", (l) => l.map((o) => o.value));
-  verifica(JSON.stringify(opzioni) === JSON.stringify(["PROVA-2", "PROVA-5", "PROVA-4"]), `lista ticket selezionabile: ${opzioni.join(", ")} (Fatto in fondo)`);
+  verifica(JSON.stringify(opzioni) === JSON.stringify(["PROVA-2", "PROVA-5"]), `suggerimenti col filtro "I miei": ${opzioni.join(", ")}`);
+  // Filtro: tutti gli aperti + ricerca
+  await page.click("#filtro-tutti");
+  const tutti = await page.$$eval("#elenco-task li strong", (l) => l.map((e) => e.textContent));
+  verifica(JSON.stringify(tutti) === JSON.stringify(["PROVA-2", "PROVA-5", "PROVA-7"]), `"Tutti gli aperti": ${tutti.join(", ")} (Fatto escluso)`);
+  await page.type("#cerca-ticket", "statist");
+  const trovati = await page.$$eval("#elenco-task li strong", (l) => l.map((e) => e.textContent));
+  verifica(JSON.stringify(trovati) === JSON.stringify(["PROVA-7"]), `ricerca "statist": ${trovati.join(", ")}`);
+  await page.click("#elenco-task li button:nth-child(2)");
+  await attendi(300);
+  verifica((await page.$eval("#dur-ticket", (e) => e.value)) === "PROVA-7", "pulsante Durata compila il ticket nella scheda Registra durata");
+  await page.click("#filtro-miei");
+  const nessuno = await testo("#task-vuoto");
+  verifica(nessuno.includes("Tutti gli aperti"), `ricerca tra i miei senza risultati: "${nessuno}"`);
+  await page.$eval("#cerca-ticket", (e) => { e.value = ""; e.dispatchEvent(new Event("input")); });
   await page.$eval("#dur-ticket", (e) => { e.value = ""; e.dispatchEvent(new Event("input")); });
   await page.$eval("#dur-quanto", (e) => { e.value = ""; e.dispatchEvent(new Event("input")); });
   await page.screenshot({ path: `${OUT}/5-durata.png`, fullPage: true });

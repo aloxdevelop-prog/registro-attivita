@@ -48,6 +48,20 @@
 
     <!-- App -->
     <div id="vista-app" hidden>
+      <section class="scheda" id="scheda-ticket">
+        <div class="testata-ore">
+          <h2>Ticket</h2>
+          <div class="interruttore" role="group" aria-label="Quali ticket">
+            <button type="button" id="filtro-miei" class="attivo" aria-pressed="true">I miei</button>
+            <button type="button" id="filtro-tutti" aria-pressed="false">Tutti gli aperti</button>
+          </div>
+        </div>
+        <input id="cerca-ticket" type="search" placeholder="Cerca per codice o titolo" autocomplete="off">
+        <ul id="elenco-task" class="elenco"></ul>
+        <button type="button" id="altri-ticket" class="link piccolo" hidden></button>
+        <p id="task-vuoto" class="tenue" hidden></p>
+      </section>
+
       <section class="scheda" id="scheda-timer">
         <h2>Timer</h2>
 
@@ -108,12 +122,6 @@
         <p id="errore-durata" class="errore" hidden></p>
       </section>
 
-      <section class="scheda">
-        <h2>I miei task</h2>
-        <ul id="elenco-task" class="elenco"></ul>
-        <p id="task-vuoto" class="tenue" hidden>Nessun ticket per te. L'elenco arriva da Jira con la
-          sincronizzazione; intanto puoi scrivere la chiave del ticket a mano nel timer.</p>
-      </section>
 
       <section class="scheda">
         <details id="dettagli-manuale">
