@@ -127,3 +127,4 @@ table.ore { width: 100%; border-collapse: collapse; font-size: .9rem; }
 #cerca-ticket { margin: 12px 0 4px; }
 .azioni-ticket { display: flex; gap: 6px; flex-shrink: 0; }
 #altri-ticket { margin-top: 4px; }
+.piede { text-align: center; color: var(--tenue); font-size: .75rem; padding: 0 0 24px; }

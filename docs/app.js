@@ -11,7 +11,7 @@ import {
   getFirestore, connectFirestoreEmulator, collection, doc, getDoc, addDoc, updateDoc, deleteDoc,
   query, where, onSnapshot, Timestamp, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./config.js";
+import { firebaseConfig } from "./config.js?v=2026-12-21.3";
 
 const FASI = ["Brainstorming", "Analisi", "Business design", "Sviluppo", "Test", "UAT", "Produzione"];
 const ESITI = ["completato", "interrotto", "in attesa di Ale"];
