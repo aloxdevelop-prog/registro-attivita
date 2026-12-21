@@ -27,7 +27,8 @@ import requests
 from firestore_rest import Firestore, FirestoreError
 
 CLOUD_ID = "709686a8-4811-41a2-9e35-233a92f0aad3"  # sito aloxdevelop.atlassian.net
-GATEWAY = f"https://api.atlassian.com/ex/jira/{CLOUD_ID}/rest/api/3"
+GATEWAY = f"https://api.atlassian.com/ex/jira/{CLOUD_ID}/rest/api/3"  # token con ambiti
+SITO = "https://aloxdevelop.atlassian.net/rest/api/3"                   # token classico
 
 
 class Jira:
@@ -40,15 +41,30 @@ class Jira:
         self.s = requests.Session()
         self.s.auth = (email, token)
         self.s.headers["Accept"] = "application/json"
+        self.base = self._scegli_indirizzo()
+
+    def _scegli_indirizzo(self) -> str:
+        """I token con ambiti funzionano solo dal gateway, quelli classici solo dal sito: prova entrambi."""
+        for base in (GATEWAY, SITO):
+            try:
+                r = self.s.get(f"{base}/project/search", params={"maxResults": 1}, timeout=30)
+            except requests.RequestException:
+                continue
+            if r.ok:
+                return base
+        raise SystemExit("Jira rifiuta email e token (401) sia dal gateway sia dal sito: "
+                         "controlla che l'email sia quella dell'account che ha creato il token.")
 
     def get(self, percorso: str, **params) -> dict | list:
-        r = self.s.get(f"{GATEWAY}{percorso}", params=params, timeout=30)
+        r = self.s.get(f"{self.base}{percorso}", params=params, timeout=30)
         if r.status_code >= 400:
             raise SystemExit(f"Jira ha risposto {r.status_code} su {percorso}: {r.text[:300]}")
         return r.json()
 
-    def id_campo(self, nome: str) -> str | None:
-        return next((f["id"] for f in self.get("/field") if f["name"] == nome), None)
+    def id_campo(self, nome: str, jql: str) -> str | None:
+        """Id del campo dal suo nome, letto dai risultati di una ricerca (basta il permesso di lettura ticket)."""
+        d = self.get("/search/jql", jql=jql, fields="*all", expand="names", maxResults=1)
+        return next((i for i, n in (d.get("names") or {}).items() if n == nome), None)
 
     def progetti(self) -> list[str]:
         chiavi, inizio = [], 0
@@ -88,10 +104,10 @@ def cmd_ticket(db: Firestore, jira: Jira, a) -> None:
     id_ale = config.get("account_id_ale")
     if not id_ale:
         print("Attenzione: account Jira di Ale non impostato (comando imposta-ale): nessun ticket risulterà suo.")
-    campo_fase = jira.id_campo("Fase")
     progetti = a.progetti.split(",") if a.progetti else jira.progetti()
-    campi = ["summary", "status", "assignee", "issuetype"] + ([campo_fase] if campo_fase else [])
     jql = f"project in ({', '.join(progetti)}) ORDER BY key"
+    campo_fase = jira.id_campo("Fase", jql)
+    campi = ["summary", "status", "assignee", "issuetype"] + ([campo_fase] if campo_fase else [])
     ora = datetime.now(timezone.utc).replace(microsecond=0)
     n = 0
     for issue in jira.cerca(jql, campi):
