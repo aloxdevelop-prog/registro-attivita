@@ -209,6 +209,24 @@ try {
   await page.$eval("#dur-quanto", (e) => { e.value = ""; e.dispatchEvent(new Event("input")); });
   await page.screenshot({ path: `${OUT}/5-durata.png`, fullPage: true });
 
+  // 10c. Nuovo layout: giornata, settimana, ore agenti
+  const giorni = await page.$$eval("#barre-settimana .giorno", (l) => l.length);
+  verifica(giorni === 7, "La mia settimana: 7 colonne dei giorni");
+  const legenda = await testo("#legenda-giorno");
+  verifica(/tu 1 h 30.*agenti 0 h 30/.test(legenda), `striscia della giornata: ${legenda}`);
+  const pezzi = await page.$$eval("#barra-giorno span", (l) => l.length);
+  verifica(pezzi >= 1, `striscia della giornata: ${pezzi} sessioni disegnate`);
+  await page.waitForFunction(() => document.querySelectorAll("#righe-agenti tr.agente").length === 1);
+  const agente = await page.$eval("#righe-agenti tr.agente", (e) => e.textContent);
+  verifica(agente.includes("Tester") && agente.includes("0 h 30"), `Ore agenti: ${agente}`);
+  await page.click("#righe-agenti tr.agente");
+  const det = await page.$eval("#righe-agenti tr.dettaglio", (e) => e.textContent);
+  verifica(det.includes("PROVA-2 · Test"), `dettaglio agente: ${det}`);
+  const agg = await testo("#ticket-aggiornati");
+  verifica(agg.startsWith("Elenco preso da Jira") || agg === "", `nota aggiornamento ticket: "${agg}"`);
+  await page.setViewport({ width: 1366, height: 900 });
+  await page.screenshot({ path: `${OUT}/6-cruscotto.png`, fullPage: true });
+
   // 11. Vista telefono
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
   await attendi(300);

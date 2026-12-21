@@ -11,7 +11,7 @@ import {
   getFirestore, connectFirestoreEmulator, collection, doc, getDoc, addDoc, updateDoc, deleteDoc,
   query, where, onSnapshot, Timestamp, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./config.js?v=2026-12-21.3";
+import { firebaseConfig } from "./config.js?v=2026-12-21.4";
 
 const FASI = ["Brainstorming", "Analisi", "Business design", "Sviluppo", "Test", "UAT", "Produzione"];
 const ESITI = ["completato", "interrotto", "in attesa di Ale"];
@@ -170,6 +170,7 @@ async function avvia(utente) {
   ascoltaTicket();
   ascoltaSessioneAttiva();
   ascoltaSettimana();
+  ascoltaGiornata();
 }
 
 // --- ticket (I miei task e controllo dei codici) --------------------------
@@ -184,6 +185,12 @@ function ascoltaTicket() {
     ticketNoti = new Map([...tuttiTicket].filter(([, t]) =>
       !STATI_CHIUSI.includes(t.stato) && (t.assegnato_ad_ale || t.stato === "In UAT")));
     disegnaTicket();
+    // Quando è stato copiato l'elenco l'ultima volta.
+    const ultimo = Math.max(0, ...[...tuttiTicket.values()].map((t) => t.aggiornato_il?.toMillis?.() || 0));
+    $("ticket-aggiornati").textContent = ultimo
+      ? `Elenco preso da Jira ${new Date(ultimo).toDateString() === new Date().toDateString() ? "oggi alle" : "il " + fmtBreve.format(new Date(ultimo)) + " alle"} ${fmtOra.format(new Date(ultimo))}.`
+      : "";
+    if (sessioneAttiva) $("attivo-titolo").textContent = tuttiTicket.get(sessioneAttiva.ticket)?.titolo || "";
   }, (e) => console.error("ticket", e)));
 }
 
@@ -192,7 +199,7 @@ function ticketValido(v) {
   const t = normalizzaTicket(v);
   if (ticketCaricati && tuttiTicket.size > 0) {
     const info = tuttiTicket.get(t);
-    if (!info) throw new Error(`${t} non esiste su Jira. Se l'hai appena creato, chiedi di aggiornare l'elenco dei ticket.`);
+    if (!info) throw new Error(`${t} non esiste su Jira. Se l'hai appena creato, usa "Aggiorna da Jira" nel riquadro Ticket.`);
     if (info.stato === "Eliminato") throw new Error(`${t} è nello stato Eliminato: scegli un altro ticket.`);
   }
   return t;
@@ -335,6 +342,7 @@ function disegnaTimer() {
   if (!sessioneAttiva) return;
   const s = sessioneAttiva;
   $("attivo-ticket").textContent = s.ticket;
+  $("attivo-titolo").textContent = tuttiTicket.get(s.ticket)?.titolo || "";
   $("attivo-fase").textContent = s.fase;
   $("attivo-descrizione").textContent = s.descrizione || "";
   $("attivo-inizio").textContent = fmtOra.format(s.inizio.toDate());
@@ -575,10 +583,14 @@ function ascoltaSettimana() {
   const q = query(collection(db, "attivita"),
     where("inizio", ">=", Timestamp.fromDate(da)), where("inizio", "<", Timestamp.fromDate(a)));
   stopSettimana = onSnapshot(q, (snap) => {
-    const righe = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-      .filter((r) => r.agente === AGENTE && r.fine)
+    const tutte = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .filter((r) => r.inizio)
       .sort((x, y) => x.inizio.toMillis() - y.inizio.toMillis());
-    disegnaOre(righe);
+    const mie = tutte.filter((r) => r.agente === AGENTE && r.fine);
+    disegnaOre(mie);
+    disegnaBarreSettimana(mie, da);
+    righeAgentiSettimana = tutte.filter((r) => r.agente !== AGENTE);
+    disegnaAgenti();
   }, (e) => console.error("ore", e));
   stopAscolti.push(() => { if (stopSettimana) stopSettimana(); stopSettimana = null; });
 }
@@ -587,7 +599,7 @@ function disegnaOre(righe) {
   const tb = $("righe-ore");
   tb.innerHTML = "";
   mostra("ore-vuoto", righe.length === 0);
-  document.querySelector("table.ore").hidden = righe.length === 0;
+  tb.closest("table").hidden = righe.length === 0;
   const perTicket = new Map();
   let totale = 0;
   for (const r of righe) {
@@ -651,3 +663,162 @@ resetDurata();
 collegaCampoTicket("avvia-ticket", "avvia-fase");
 collegaCampoTicket("man-ticket", "man-fase");
 collegaCampoTicket("dur-ticket", "dur-fase");
+
+// --- barre della settimana (solo le ore di Ale) ---------------------------------
+function disegnaBarreSettimana(righe, lunedi) {
+  const minutiGiorno = Array(7).fill(0);
+  for (const r of righe) {
+    const g = Math.floor((inizioGiorno(r.inizio.toDate()) - lunedi) / 86400000);
+    if (g >= 0 && g < 7) minutiGiorno[g] += r.durata_min || 0;
+  }
+  const massimo = Math.max(480, ...minutiGiorno); // la scala parte da 8 ore
+  const oggi = inizioGiorno(new Date()).getTime();
+  const nomi = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
+  const box = $("barre-settimana");
+  box.innerHTML = "";
+  minutiGiorno.forEach((m, i) => {
+    const giorno = new Date(lunedi.getTime() + i * 86400000);
+    const el = document.createElement("div");
+    el.className = "giorno" + (inizioGiorno(giorno).getTime() === oggi ? " oggi" : "");
+    const col = document.createElement("div");
+    col.className = "colonnina";
+    const barra = document.createElement("i");
+    barra.style.height = `${Math.round((m / massimo) * 100)}%`;
+    col.append(barra);
+    const nome = document.createElement("span");
+    nome.textContent = nomi[i];
+    const val = document.createElement("span");
+    val.className = "val";
+    val.textContent = m ? durataTesto(m) : "";
+    el.append(col, nome, val);
+    box.append(el);
+  });
+}
+
+function inizioGiorno(d) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+
+// --- ore agenti (sola lettura) ---------------------------------------------------
+let righeAgentiSettimana = [];
+let aperteTutte = [];          // sessioni senza fine, di tutti
+const agentiAperti = new Set(); // agenti con il dettaglio aperto
+
+function disegnaAgenti() {
+  const perAgente = new Map();
+  for (const r of righeAgentiSettimana) {
+    if (!perAgente.has(r.agente)) perAgente.set(r.agente, { minuti: 0, dettaglio: new Map() });
+    const a = perAgente.get(r.agente);
+    const min = r.fine ? (r.durata_min || 0) : Math.round((Date.now() - r.inizio.toMillis()) / 60000);
+    a.minuti += min;
+    const chiave = `${r.ticket} · ${r.fase}`;
+    a.dettaglio.set(chiave, (a.dettaglio.get(chiave) || 0) + min);
+  }
+  const aperte = new Map();
+  for (const r of aperteTutte.filter((x) => x.agente !== AGENTE)) {
+    aperte.set(r.agente, [...(aperte.get(r.agente) || []), r.ticket]);
+    if (!perAgente.has(r.agente)) perAgente.set(r.agente, { minuti: 0, dettaglio: new Map() });
+  }
+  const tb = $("righe-agenti");
+  tb.innerHTML = "";
+  const elenco = [...perAgente.entries()].sort((a, b) => b[1].minuti - a[1].minuti);
+  mostra("agenti-vuoto", elenco.length === 0);
+  tb.closest("table").hidden = elenco.length === 0;
+  const massimo = Math.max(1, ...elenco.map(([, a]) => a.minuti));
+  for (const [nome, a] of elenco) {
+    const tr = document.createElement("tr");
+    tr.className = "agente" + (agentiAperti.has(nome) ? " aperto" : "");
+    tr.tabIndex = 0;
+    tr.setAttribute("aria-expanded", agentiAperti.has(nome));
+    const cNome = document.createElement("td");
+    cNome.textContent = nome;
+    cNome.dataset.etichetta = "Agente";
+    const cOre = document.createElement("td");
+    cOre.textContent = durataTesto(a.minuti);
+    cOre.dataset.etichetta = "Ore";
+    const cBarra = document.createElement("td");
+    cBarra.className = "cella-barra";
+    const barra = document.createElement("div");
+    barra.className = "barra-agente";
+    barra.style.width = `${Math.round((a.minuti / massimo) * 100)}%`;
+    cBarra.append(barra);
+    const cAperte = document.createElement("td");
+    const ap = aperte.get(nome) || [];
+    cAperte.textContent = ap.length ? ap.join(", ") : "–";
+    cAperte.dataset.etichetta = "In corso";
+    tr.append(cNome, cOre, cBarra, cAperte);
+    const apriChiudi = () => {
+      if (agentiAperti.has(nome)) agentiAperti.delete(nome); else agentiAperti.add(nome);
+      disegnaAgenti();
+    };
+    tr.onclick = apriChiudi;
+    tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); apriChiudi(); } };
+    tb.append(tr);
+    if (agentiAperti.has(nome)) {
+      for (const [chiave, min] of [...a.dettaglio.entries()].sort((x, y) => y[1] - x[1])) {
+        const d = document.createElement("tr");
+        d.className = "dettaglio";
+        const c1 = document.createElement("td");
+        c1.colSpan = 2;
+        c1.textContent = chiave;
+        const c2 = document.createElement("td");
+        c2.colSpan = 2;
+        c2.textContent = durataTesto(min);
+        d.append(c1, c2);
+        tb.append(d);
+      }
+    }
+  }
+}
+
+// --- la giornata di oggi (striscia nel riquadro Adesso) ------------------------------
+const ORA_DA = 8, ORA_A = 20;
+let righeOggi = [];
+
+function ascoltaGiornata() {
+  const oggi = inizioGiorno(new Date());
+  stopAscolti.push(onSnapshot(query(collection(db, "attivita"), where("inizio", ">=", Timestamp.fromDate(oggi))),
+    (snap) => { righeOggi = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.inizio); disegnaGiornata(); },
+    (e) => console.error("giornata", e)));
+  stopAscolti.push(onSnapshot(query(collection(db, "attivita"), where("fine", "==", null)),
+    (snap) => { aperteTutte = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.inizio); disegnaAgenti(); },
+    (e) => console.error("aperte", e)));
+  const t = setInterval(() => { disegnaGiornata(); }, 60000);
+  stopAscolti.push(() => clearInterval(t));
+}
+
+function disegnaGiornata() {
+  const box = $("barra-giorno");
+  box.innerHTML = "";
+  const oggi = inizioGiorno(new Date());
+  const da = new Date(oggi); da.setHours(ORA_DA);
+  const a = new Date(oggi); a.setHours(ORA_A);
+  const span = a - da;
+  let mieMin = 0, agentiMin = 0;
+  for (const r of righeOggi) {
+    const inizio = r.inizio.toDate();
+    const fine = r.fine ? r.fine.toDate() : new Date();
+    const min = Math.max(0, Math.round((fine - inizio) / 60000));
+    if (r.agente === AGENTE) mieMin += min; else agentiMin += min;
+    const x1 = Math.max(0, (inizio - da) / span), x2 = Math.min(1, (fine - da) / span);
+    if (x2 <= 0 || x1 >= 1) continue;
+    const el = document.createElement("span");
+    el.className = !r.fine ? "in-corso" : r.agente === AGENTE ? "di-ale" : "di-agente";
+    el.style.left = `${x1 * 100}%`;
+    el.style.width = `${Math.max(0, x2 - x1) * 100}%`;
+    el.title = `${r.ticket} · ${r.agente} · ${fmtOra.format(inizio)}–${r.fine ? fmtOra.format(fine) : "in corso"}`;
+    box.append(el);
+  }
+  const leg = $("legenda-giorno");
+  leg.innerHTML = "";
+  const voce = (classe, colore, testo) => {
+    const i = document.createElement("i");
+    i.style.background = colore;
+    leg.append(i, testo);
+  };
+  voce("di-ale", "var(--ale-chiaro)", `tu ${durataTesto(mieMin)}`);
+  voce("di-agente", "var(--agenti)", `agenti ${durataTesto(agentiMin)}`);
+  voce("in-corso", "var(--corre-chiaro)", "in corso");
+}
