@@ -8,6 +8,7 @@ come worklog tramite `sincronizza_jira.py`.
 |---|---|
 | `docs/` | Mini UI web per Ale (GitHub Pages pubblica questa cartella) |
 | `scripts/registro.py` | Comandi per gli agenti: `start`, `stop`, `aggiungi`, `aperte`, `mostra`, `ammetti` |
+| `scripts/sincronizza_jira.py` | `ticket`: copia i ticket Jira nel registro (lista e controllo codici nella pagina); `imposta-ale` |
 | `scripts/firestore_rest.py` | Accesso a Firestore via REST con la chiave di servizio |
 | `firestore.rules` | Regole di sicurezza (da pubblicare nella console Firebase) |
 | `test/` | Test delle regole e della pagina sull'emulatore Firebase |
@@ -65,11 +66,19 @@ Agenti: `Analista`, `Sviluppatore`, `Tester`, `Orchestratore`; la pagina web scr
 | titolo | stringa | summary Jira |
 | stato | stringa | `Da fare`, `In corso`, `Attesa OK`, `In UAT`, `Fatto`, `Eliminato` |
 | fase | stringa | campo Fase |
+| tipo | stringa | Epic, Story, Task, Bug, Change Request |
 | progetto | stringa | |
 | assegnato_ad_ale | booleano | true se l'assegnatario è Ale |
 | aggiornato_il | timestamp | |
 
-La pagina mostra i ticket con `assegnato_ad_ale = true` oppure `stato = "In UAT"`, esclusi Fatto ed Eliminato.
+La pagina usa tutta la raccolta per l'elenco selezionabile e rifiuta un codice che non c'è (o è Eliminato).
+"I miei task" mostra i ticket con `assegnato_ad_ale = true` oppure `stato = "In UAT"`, esclusi Fatto ed Eliminato.
+
+**`config/jira`** – `account_id_ale` (chi è Ale su Jira), salvato con `sincronizza_jira.py imposta-ale --da-ticket PROVA-2`.
+Chiusa alla pagina.
+
+Aggiornare i ticket: `python scripts/sincronizza_jira.py ticket` (credenziali `JIRA_EMAIL_<RUOLO>`/`JIRA_TOKEN_<RUOLO>`,
+ruolo da `JIRA_RUOLO`, predefinito SVILUPPO). Gli agenti lo lanciano a fine attività.
 
 **`utenti_ammessi/{uid}`** – account Google ammessi alla pagina (`nome`, `ammesso_il`).
 Si aggiunge con `registro.py ammetti <uid>`.

@@ -119,3 +119,4 @@ table.ore { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .anteprima { font-size: .8rem; color: var(--ok); min-height: 1em; }
 .anteprima.male { color: var(--rosso); }
 #dur-spiegazione { margin: 0; }
+.titolo-ticket { font-size: .8rem; color: var(--tenue); min-height: 1em; }

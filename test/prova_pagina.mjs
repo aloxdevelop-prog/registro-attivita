@@ -177,7 +177,20 @@ try {
   await page.click("#form-durata button[type=submit]");
   await attendi(300);
   verifica(await visibile("errore-durata"), `e non salvata: "${await testo("#errore-durata")}"`);
-  await page.$eval("#dur-ticket", (e) => { e.value = ""; });
+  // Codice ben scritto ma inesistente su Jira
+  await page.$eval("#dur-ticket", (e) => { e.value = "PROVA-99"; });
+  await page.$eval("#dur-quanto", (e) => { e.value = "30 min"; e.dispatchEvent(new Event("input")); });
+  await page.click("#form-durata button[type=submit]");
+  await attendi(300);
+  verifica((await testo("#errore-durata")).includes("non esiste su Jira"), `ticket inesistente rifiutato: "${await testo("#errore-durata")}"`);
+  // Scegliendo un ticket compaiono titolo e fase
+  await page.$eval("#dur-ticket", (e) => { e.value = "PROVA-5"; e.dispatchEvent(new Event("input")); });
+  const fase = await page.$eval("#dur-fase", (e) => e.value);
+  const tit = await page.$eval("#scheda-durata .titolo-ticket", (e) => e.textContent);
+  verifica(fase === "Business design" && tit === "Decidere colori", `ticket scelto: titolo "${tit}", fase ${fase}`);
+  const opzioni = await page.$$eval("#elenco-ticket option", (l) => l.map((o) => o.value));
+  verifica(JSON.stringify(opzioni) === JSON.stringify(["PROVA-2", "PROVA-5", "PROVA-4"]), `lista ticket selezionabile: ${opzioni.join(", ")} (Fatto in fondo)`);
+  await page.$eval("#dur-ticket", (e) => { e.value = ""; e.dispatchEvent(new Event("input")); });
   await page.$eval("#dur-quanto", (e) => { e.value = ""; e.dispatchEvent(new Event("input")); });
   await page.screenshot({ path: `${OUT}/5-durata.png`, fullPage: true });
 
@@ -186,7 +199,7 @@ try {
   await attendi(300);
   await page.screenshot({ path: `${OUT}/4-telefono.png`, fullPage: true });
 
-  const veri = errori.filter((e) => !/permission|PERMISSION|favicon|404|Ticket non valido|Durata non capita/.test(e));
+  const veri = errori.filter((e) => !/permission|PERMISSION|favicon|404|Ticket non valido|Durata non capita|non esiste su Jira/.test(e));
   verifica(veri.length === 0, `nessun errore JavaScript ${veri.length ? veri.join(" | ") : ""}`);
   console.log("TUTTO OK");
 } catch (e) { console.log("ERRORI PAGINA:", errori); await page.screenshot({ path: `${OUT}/errore.png` }); throw e;

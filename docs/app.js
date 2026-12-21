@@ -172,24 +172,49 @@ async function avvia(utente) {
   ascoltaSettimana();
 }
 
-// --- ticket (I miei task) ------------------------------------------------
+// --- ticket (I miei task e controllo dei codici) --------------------------
+// La raccolta "ticket" è una copia dei ticket Jira (la scrive sincronizza_jira.py).
+let tuttiTicket = new Map();         // chiave -> dati, tutti i ticket copiati da Jira
+let ticketCaricati = false;
+
 function ascoltaTicket() {
-  const parziali = { assegnati: [], uat: [] };
-  const aggiorna = () => {
-    ticketNoti = new Map();
-    [...parziali.assegnati, ...parziali.uat].forEach((t) => ticketNoti.set(t.chiave, t));
+  stopAscolti.push(onSnapshot(collection(db, "ticket"), (snap) => {
+    tuttiTicket = new Map(snap.docs.map((d) => [d.id, { chiave: d.id, ...d.data() }]));
+    ticketCaricati = true;
+    ticketNoti = new Map([...tuttiTicket].filter(([, t]) =>
+      !STATI_CHIUSI.includes(t.stato) && (t.assegnato_ad_ale || t.stato === "In UAT")));
     disegnaTicket();
+  }, (e) => console.error("ticket", e)));
+}
+
+// Controlla che il ticket esista su Jira (cioè nella copia) e non sia eliminato.
+function ticketValido(v) {
+  const t = normalizzaTicket(v);
+  if (ticketCaricati && tuttiTicket.size > 0) {
+    const info = tuttiTicket.get(t);
+    if (!info) throw new Error(`${t} non esiste su Jira. Se l'hai appena creato, chiedi di aggiornare l'elenco dei ticket.`);
+    if (info.stato === "Eliminato") throw new Error(`${t} è nello stato Eliminato: scegli un altro ticket.`);
+  }
+  return t;
+}
+
+// Quando si sceglie un ticket, propone la sua fase e mostra il titolo.
+function collegaCampoTicket(idTicket, idFase) {
+  const campo = $(idTicket);
+  let nota = campo.parentElement.querySelector(".titolo-ticket");
+  if (!nota) {
+    nota = document.createElement("span");
+    nota.className = "titolo-ticket";
+    campo.after(nota);
+  }
+  const aggiorna = () => {
+    const t = tuttiTicket.get(campo.value.trim().toUpperCase());
+    nota.textContent = t ? t.titolo || "" : "";
+    if (t && FASI.includes(t.fase)) $(idFase).value = t.fase;
   };
-  const gestisci = (nome) => (snap) => {
-    parziali[nome] = snap.docs.map((d) => ({ chiave: d.id, ...d.data() }))
-      .filter((t) => !STATI_CHIUSI.includes(t.stato));
-    aggiorna();
-  };
-  const err = (e) => console.error("ticket", e);
-  stopAscolti.push(
-    onSnapshot(query(collection(db, "ticket"), where("assegnato_ad_ale", "==", true)), gestisci("assegnati"), err),
-    onSnapshot(query(collection(db, "ticket"), where("stato", "==", "In UAT")), gestisci("uat"), err),
-  );
+  campo.addEventListener("input", aggiorna);
+  campo.addEventListener("change", aggiorna);
+  campo.form.addEventListener("reset", () => setTimeout(aggiorna));
 }
 
 function disegnaTicket() {
@@ -200,8 +225,15 @@ function disegnaTicket() {
   const elenco = [...ticketNoti.values()].sort((a, b) =>
     (a.stato === "In UAT" ? 0 : 1) - (b.stato === "In UAT" ? 0 : 1) || a.chiave.localeCompare(b.chiave, "it", { numeric: true }));
   mostra("task-vuoto", elenco.length === 0);
+  const perLista = [...tuttiTicket.values()].filter((t) => t.stato !== "Eliminato").sort((a, b) =>
+    (a.stato === "Fatto" ? 1 : 0) - (b.stato === "Fatto" ? 1 : 0) || a.chiave.localeCompare(b.chiave, "it", { numeric: true }));
+  for (const t of perLista) {
+    const o = document.createElement("option");
+    o.value = t.chiave;
+    o.label = `${t.titolo || ""}${t.stato ? ` (${t.stato})` : ""}`;
+    dl.append(o);
+  }
   for (const t of elenco) {
-    dl.append(new Option(`${t.chiave} ${t.titolo || ""}`.trim(), t.chiave));
     const li = document.createElement("li");
     const testo = document.createElement("div");
     const titolo = document.createElement("div");
@@ -258,7 +290,7 @@ async function avviaTimer(ticketGrezzo, fase, descrizione) {
   errore("errore-timer", null);
   try {
     if (sessioneAttiva) throw new Error("C'è già un timer attivo: fermalo prima.");
-    const ticket = normalizzaTicket(ticketGrezzo);
+    const ticket = ticketValido(ticketGrezzo);
     await addDoc(collection(db, "attivita"), {
       progetto: ticket.split("-")[0],
       ticket,
@@ -338,7 +370,7 @@ $("form-manuale").onsubmit = async (ev) => {
   ev.preventDefault();
   errore("errore-manuale", null);
   try {
-    const ticket = normalizzaTicket($("man-ticket").value);
+    const ticket = ticketValido($("man-ticket").value);
     const inizio = new Date(`${$("man-data").value}T${$("man-ora").value}`);
     if (isNaN(inizio)) throw new Error("Data o ora non valide.");
     const durata = leggiDurata($("man-durata").value);
@@ -364,6 +396,9 @@ $("form-manuale").onsubmit = async (ev) => {
     }
     resetManuale();
 resetDurata();
+collegaCampoTicket("avvia-ticket", "avvia-fase");
+collegaCampoTicket("man-ticket", "man-fase");
+collegaCampoTicket("dur-ticket", "dur-fase");
   } catch (e) {
     errore("errore-manuale", e);
   }
@@ -442,7 +477,7 @@ $("form-durata").onsubmit = async (ev) => {
   ev.preventDefault();
   errore("errore-durata", null);
   try {
-    const ticket = normalizzaTicket($("dur-ticket").value);
+    const ticket = ticketValido($("dur-ticket").value);
     const minuti = leggiDurata($("dur-quanto").value);
     const inizio = calcolaInizio($("dur-data").value, minuti);
     await addDoc(collection(db, "attivita"), {
@@ -552,3 +587,6 @@ riempiSelect("sel-fase", FASI, "UAT");
 riempiSelect("sel-esito", ESITI, "completato");
 resetManuale();
 resetDurata();
+collegaCampoTicket("avvia-ticket", "avvia-fase");
+collegaCampoTicket("man-ticket", "man-fase");
+collegaCampoTicket("dur-ticket", "dur-fase");
