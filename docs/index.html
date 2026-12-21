@@ -4,7 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registro attività</title>
-  <link rel="stylesheet" href="style.css?v=2026-12-21.3">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+  <link rel="stylesheet" href="style.css?v=2026-12-21.4">
 </head>
 <body>
   <header class="barra">
@@ -46,143 +48,170 @@
       </div>
     </section>
 
-    <!-- App -->
-    <div id="vista-app" hidden>
-      <section class="scheda" id="scheda-ticket">
-        <div class="testata-ore">
-          <h2>Ticket</h2>
-          <div class="interruttore" role="group" aria-label="Quali ticket">
-            <button type="button" id="filtro-miei" class="attivo" aria-pressed="true">I miei</button>
-            <button type="button" id="filtro-tutti" aria-pressed="false">Tutti gli aperti</button>
+    <!-- App: a sinistra le azioni, a destra le informazioni -->
+    <div id="vista-app" class="cruscotto" hidden>
+      <div class="colonna azioni">
+        <section class="widget adesso" id="scheda-timer" aria-labelledby="t-adesso">
+          <h2 id="t-adesso">Adesso</h2>
+
+          <div id="timer-fermo">
+            <form id="form-avvia" class="griglia" autocomplete="off">
+              <label class="intera">Ticket
+                <input id="avvia-ticket" list="elenco-ticket" placeholder="es. PROVA-2" required>
+              </label>
+              <label>Fase
+                <select id="avvia-fase" class="sel-fase"></select>
+              </label>
+              <label>Cosa fai
+                <input id="avvia-descrizione" maxlength="500" placeholder="es. test UAT">
+              </label>
+              <button class="avvia intera" type="submit">Avvia il timer</button>
+            </form>
           </div>
-        </div>
-        <input id="cerca-ticket" type="search" placeholder="Cerca per codice o titolo" autocomplete="off">
-        <ul id="elenco-task" class="elenco"></ul>
-        <button type="button" id="altri-ticket" class="link piccolo" hidden></button>
-        <p id="task-vuoto" class="tenue" hidden></p>
-      </section>
 
-      <section class="scheda" id="scheda-timer">
-        <h2>Timer</h2>
+          <div id="timer-attivo" hidden>
+            <div class="cronometro" id="cronometro" aria-live="off">00:00:00</div>
+            <p class="su"><strong id="attivo-ticket"></strong> <span id="attivo-titolo"></span> · <span id="attivo-fase"></span>
+              <br><span id="attivo-descrizione"></span>
+              <br>iniziato alle <span id="attivo-inizio"></span></p>
+            <div class="riga">
+              <label class="nascosta-etichetta">Esito
+                <select id="ferma-esito" class="sel-esito"></select>
+              </label>
+              <button id="ferma" class="ferma">Ferma</button>
+            </div>
+            <button id="annulla-timer" class="link piccolo">Avviato per sbaglio? Annulla senza registrare</button>
+          </div>
+          <p id="errore-timer" class="errore" hidden></p>
 
-        <div id="timer-fermo">
-          <form id="form-avvia" class="griglia" autocomplete="off">
+          <div class="giornata" aria-label="La giornata di oggi">
+            <div class="barra-giorno" id="barra-giorno"></div>
+            <div class="ore-giorno"><span>8</span><span>10</span><span>12</span><span>14</span><span>16</span><span>18</span><span>20</span></div>
+            <p class="legenda" id="legenda-giorno"></p>
+          </div>
+        </section>
+
+        <section class="widget" id="scheda-durata" aria-labelledby="t-durata">
+          <h2 id="t-durata">Registra durata</h2>
+          <form id="form-durata" class="griglia" autocomplete="off">
             <label>Ticket
-              <input id="avvia-ticket" list="elenco-ticket" placeholder="es. PROVA-2" required>
+              <input id="dur-ticket" list="elenco-ticket" placeholder="es. PROVA-2" required>
+            </label>
+            <label>Quanto
+              <input id="dur-quanto" placeholder="45 min o 1,5 h" required>
+              <span id="dur-anteprima" class="anteprima"></span>
             </label>
             <label>Fase
-              <select id="avvia-fase" class="sel-fase"></select>
+              <select id="dur-fase" class="sel-fase"></select>
             </label>
-            <label class="intera">Cosa fai
-              <input id="avvia-descrizione" maxlength="500" placeholder="es. Test UAT pagina contatore">
-            </label>
-            <button class="primario intera" type="submit">Avvia</button>
-          </form>
-        </div>
-
-        <div id="timer-attivo" hidden>
-          <div class="cronometro" id="cronometro">00:00:00</div>
-          <p class="centrato"><strong id="attivo-ticket"></strong> · <span id="attivo-fase"></span>
-            <br><span id="attivo-descrizione" class="tenue"></span>
-            <br><span class="tenue">iniziato alle <span id="attivo-inizio"></span></span></p>
-          <div class="griglia">
-            <label>Esito
-              <select id="ferma-esito" class="sel-esito"></select>
-            </label>
-            <button id="ferma" class="pericolo">Ferma</button>
-          </div>
-          <button id="annulla-timer" class="link piccolo">Avviato per sbaglio? Annulla senza registrare</button>
-        </div>
-        <p id="errore-timer" class="errore" hidden></p>
-      </section>
-
-      <section class="scheda" id="scheda-durata">
-        <h2>Registra durata</h2>
-        <p class="tenue piccolo">Per dire solo quanto hai lavorato, senza orari: es. 45 min, 1,5 h, 1h30.</p>
-        <form id="form-durata" class="griglia" autocomplete="off">
-          <label>Ticket
-            <input id="dur-ticket" list="elenco-ticket" placeholder="es. PROVA-2" required>
-          </label>
-          <label>Quanto
-            <input id="dur-quanto" placeholder="es. 45 min o 1,5 h" required>
-            <span id="dur-anteprima" class="anteprima"></span>
-          </label>
-          <label>Fase
-            <select id="dur-fase" class="sel-fase"></select>
-          </label>
-          <label>Giorno
-            <input id="dur-data" type="date" required>
-          </label>
-          <label class="intera">Nota
-            <input id="dur-descrizione" maxlength="500" placeholder="cosa hai fatto">
-          </label>
-          <p id="dur-spiegazione" class="tenue piccolo intera"></p>
-          <button class="primario intera" type="submit">Registra</button>
-        </form>
-        <p id="errore-durata" class="errore" hidden></p>
-      </section>
-
-
-      <section class="scheda">
-        <details id="dettagli-manuale">
-          <summary><h2>Inserimento a mano</h2></summary>
-          <form id="form-manuale" class="griglia" autocomplete="off">
-            <p id="manuale-modifica" class="avviso intera" hidden>Stai correggendo una riga.
-              <button type="button" id="annulla-modifica" class="link">Annulla</button></p>
-            <label>Ticket
-              <input id="man-ticket" list="elenco-ticket" placeholder="es. PROVA-2" required>
-            </label>
-            <label>Fase
-              <select id="man-fase" class="sel-fase"></select>
-            </label>
-            <label>Data
-              <input id="man-data" type="date" required>
-            </label>
-            <label>Ora di inizio
-              <input id="man-ora" type="time" required>
-            </label>
-            <label>Durata
-              <input id="man-durata" placeholder="es. 45 min o 1,5 h" required>
-              <span id="man-anteprima" class="anteprima"></span>
-            </label>
-            <label>Esito
-              <select id="man-esito" class="sel-esito"></select>
+            <label>Giorno
+              <input id="dur-data" type="date" required>
             </label>
             <label class="intera">Nota
-              <input id="man-descrizione" maxlength="500" placeholder="cosa hai fatto">
+              <input id="dur-descrizione" maxlength="500" placeholder="cosa hai fatto">
             </label>
-            <button class="primario intera" type="submit" id="man-salva">Salva</button>
+            <p id="dur-spiegazione" class="tenue piccolo intera"></p>
+            <button class="primario intera" type="submit">Registra</button>
           </form>
-          <p id="errore-manuale" class="errore" hidden></p>
-        </details>
-      </section>
+          <p id="errore-durata" class="errore" hidden></p>
+        </section>
 
-      <section class="scheda">
-        <div class="testata-ore">
-          <h2>Le mie ore</h2>
-          <div class="settimana">
-            <button id="sett-prec" class="secondario piccolo" aria-label="Settimana precedente">‹</button>
-            <span id="sett-etichetta"></span>
-            <button id="sett-succ" class="secondario piccolo" aria-label="Settimana successiva">›</button>
+        <section class="widget">
+          <details id="dettagli-manuale">
+            <summary><h2>Inserimento con orari</h2></summary>
+            <form id="form-manuale" class="griglia" autocomplete="off">
+              <p id="manuale-modifica" class="avviso intera" hidden>Stai correggendo una riga.
+                <button type="button" id="annulla-modifica" class="link">Annulla</button></p>
+              <label>Ticket
+                <input id="man-ticket" list="elenco-ticket" placeholder="es. PROVA-2" required>
+              </label>
+              <label>Fase
+                <select id="man-fase" class="sel-fase"></select>
+              </label>
+              <label>Data
+                <input id="man-data" type="date" required>
+              </label>
+              <label>Ora di inizio
+                <input id="man-ora" type="time" required>
+              </label>
+              <label>Durata
+                <input id="man-durata" placeholder="45 min o 1,5 h" required>
+                <span id="man-anteprima" class="anteprima"></span>
+              </label>
+              <label>Esito
+                <select id="man-esito" class="sel-esito"></select>
+              </label>
+              <label class="intera">Nota
+                <input id="man-descrizione" maxlength="500" placeholder="cosa hai fatto">
+              </label>
+              <button class="primario intera" type="submit" id="man-salva">Salva</button>
+            </form>
+            <p id="errore-manuale" class="errore" hidden></p>
+          </details>
+        </section>
+      </div>
+
+      <div class="colonna informazioni">
+        <section class="widget" id="scheda-ticket" aria-labelledby="t-ticket">
+          <div class="testata">
+            <h2 id="t-ticket">Ticket</h2>
+            <div class="interruttore" role="group" aria-label="Quali ticket">
+              <button type="button" id="filtro-miei" class="attivo" aria-pressed="true">I miei</button>
+              <button type="button" id="filtro-tutti" aria-pressed="false">Tutti gli aperti</button>
+            </div>
           </div>
-        </div>
-        <p class="totale">Totale settimana: <strong id="totale-settimana">0 h 00</strong></p>
-        <ul id="totali-ticket" class="pillole"></ul>
-        <table class="ore">
-          <thead><tr><th>Giorno</th><th>Ticket</th><th>Fase</th><th>Orario</th><th>Durata</th><th>Nota</th><th></th></tr></thead>
-          <tbody id="righe-ore"></tbody>
-        </table>
-        <p id="ore-vuoto" class="tenue" hidden>Nessuna sessione in questa settimana.</p>
-      </section>
+          <input id="cerca-ticket" type="search" placeholder="Cerca per codice o titolo" autocomplete="off">
+          <ul id="elenco-task" class="elenco"></ul>
+          <button type="button" id="altri-ticket" class="link piccolo" hidden></button>
+          <p id="task-vuoto" class="tenue" hidden></p>
+          <p class="nota-jira"><span id="ticket-aggiornati"></span>
+            <a href="https://github.com/aloxdevelop-prog/registro-attivita/actions/workflows/aggiorna-ticket.yml" target="_blank" rel="noopener">Aggiorna da Jira</a>
+            <span class="tenue">(su GitHub: Run workflow)</span></p>
+        </section>
+
+        <section class="widget" aria-labelledby="t-settimana">
+          <div class="testata">
+            <h2 id="t-settimana">La mia settimana</h2>
+            <div class="settimana">
+              <button id="sett-prec" class="secondario piccolo" aria-label="Settimana precedente">‹</button>
+              <span id="sett-etichetta"></span>
+              <button id="sett-succ" class="secondario piccolo" aria-label="Settimana successiva">›</button>
+            </div>
+          </div>
+          <div class="barre-settimana" id="barre-settimana" aria-hidden="true"></div>
+          <div class="totali">
+            <p class="totale">Totale <strong id="totale-settimana">0 h 00</strong></p>
+            <ul id="totali-ticket" class="pillole"></ul>
+          </div>
+          <table class="ore">
+            <thead><tr><th>Giorno</th><th>Ticket</th><th>Fase</th><th>Orario</th><th>Durata</th><th>Nota</th><th></th></tr></thead>
+            <tbody id="righe-ore"></tbody>
+          </table>
+          <p id="ore-vuoto" class="tenue" hidden>Nessuna sessione in questa settimana.</p>
+        </section>
+
+        <section class="widget" aria-labelledby="t-agenti">
+          <div class="testata">
+            <h2 id="t-agenti">Ore agenti</h2>
+            <span class="tenue piccolo">sola lettura, stessa settimana</span>
+          </div>
+          <table class="ore agenti">
+            <thead><tr><th>Agente</th><th>Ore</th><th class="col-barra"></th><th>In corso</th></tr></thead>
+            <tbody id="righe-agenti"></tbody>
+          </table>
+          <p id="agenti-vuoto" class="tenue" hidden>Nessuna sessione degli agenti in questa settimana.</p>
+          <p class="tenue piccolo">Clicca un agente per vedere le ore per ticket e fase.</p>
+        </section>
+      </div>
     </div>
 
     <datalist id="elenco-ticket"></datalist>
   </main>
 
-  <footer class="piede">Versione 2026-12-21.3</footer>
+  <footer class="piede">Versione 2026-12-21.4</footer>
 
   <div id="avviso" class="toast" hidden></div>
 
-  <script type="module" src="app.js?v=2026-12-21.3"></script>
+  <script type="module" src="app.js?v=2026-12-21.4"></script>
 </body>
 </html>
